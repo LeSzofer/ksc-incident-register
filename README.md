@@ -1,0 +1,91 @@
+# KSC Incident Register
+
+System rejestracji i obsługi incydentów zgodny z ustawą o krajowym systemie cyberbezpieczeństwa (UKSC) po nowelizacji wdrażającej dyrektywę NIS2. Aplikacja prowadzi rejestr incydentów, pilnuje ustawowych terminów zgłoszeń (24 h / 72 h / sprawozdanie końcowe), śledzi statusy obsługi i generuje raporty z gotowych szablonów.
+
+> **Status:** projekt w trakcie realizacji. Funkcje opisane poniżej są planowane – postęp prac widać w [CHANGELOG.md](CHANGELOG.md) i w [planie projektu](docs/PLAN.md).
+
+Projekt zaliczeniowy z przedmiotu *Standardy cyberbezpieczeństwa* (forma A – aplikacja).
+Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport końcowy). System zgłaszania incydentów z terminami, statusami i szablonami raportów”.
+
+---
+
+## Co zabezpieczamy, po co i jak
+
+**Co zabezpieczamy.** Proces obsługi incydentów w podmiocie kluczowym lub ważnym – na przykładzie fikcyjnego operatora systemu dystrybucyjnego energii elektrycznej. Chronionym zasobem jest ciągłość świadczenia usługi kluczowej oraz kompletność i terminowość informacji przekazywanych do CSIRT.
+
+**Po co.** UKSC nakłada na podmiot obowiązek obsługi incydentów (art. 11 ust. 1 pkt 1), ich klasyfikacji (art. 11 ust. 1 pkt 3) i zgłaszania incydentów poważnych w ściśle określonych terminach (art. 11 ust. 1 pkt 4–4c). Niedotrzymanie terminów lub niekompletny raport to naruszenie zagrożone karą pieniężną (art. 73). W praktyce terminy liczone w godzinach łatwo przegapić w trakcie gaszenia pożaru – aplikacja ma to wykluczyć.
+
+**Jak.** Aplikacja:
+
+- prowadzi rejestr incydentów z pełną historią zmian,
+- prowadzi klasyfikację incydentu na podstawie kryteriów z art. 11 ust. 4,
+- automatycznie wylicza terminy wczesnego ostrzeżenia, zgłoszenia i sprawozdania końcowego oraz ostrzega o zbliżających się i przekroczonych terminach,
+- udostępnia szablony raportów z polami wymaganymi przez art. 12 i art. 12a, sprawdza ich kompletność i eksportuje je do PDF.
+
+## Podstawa prawna (skrót)
+
+| Funkcja aplikacji | Przepis |
+|---|---|
+| Definicje: incydent, incydent poważny, obsługa incydentu | art. 2 pkt 5, 7, 10 UKSC |
+| Rejestr i dostęp CSIRT do informacji o incydentach | art. 11 ust. 1 pkt 2 UKSC |
+| Klasyfikacja incydentu jako poważnego | art. 11 ust. 1 pkt 3, art. 11 ust. 4 UKSC |
+| Wczesne ostrzeżenie – 24 h od wykrycia | art. 11 ust. 1 pkt 4, art. 12 ust. 1–2 UKSC |
+| Zgłoszenie incydentu poważnego – 72 h od wykrycia | art. 11 ust. 1 pkt 4a, art. 12 ust. 3–5 UKSC |
+| Sprawozdanie okresowe (na wniosek CSIRT) | art. 11 ust. 1 pkt 4b UKSC |
+| Sprawozdanie końcowe – miesiąc od zgłoszenia | art. 11 ust. 1 pkt 4c, art. 12a UKSC |
+| Sprawozdanie z postępu, gdy obsługa trwa dłużej | art. 12b UKSC |
+| Oznaczanie tajemnic prawnie chronionych | art. 12 ust. 8 UKSC |
+| Informowanie użytkowników usług | art. 11 ust. 2b UKSC |
+| Zarządzanie incydentami w SZBI | PN-EN ISO/IEC 27001:2023, zał. A, pkt 5.24–5.28, 6.8 |
+
+Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 2026 r. poz. 20 z późn. zm.). Szczegóły w [docs/PLAN.md](docs/PLAN.md).
+
+## Technologie
+
+- Python 3.12, FastAPI
+- PostgreSQL 16, SQLAlchemy 2, Alembic
+- Jinja2 (interfejs webowy), WeasyPrint (eksport PDF)
+- pytest, ruff, pip-audit, GitHub Actions
+- Docker Compose
+
+## Wymagania
+
+- Docker i Docker Compose v2
+- Git
+
+## Instalacja i uruchomienie
+
+> Sekcja zostanie uzupełniona, gdy powstanie szkielet aplikacji. Docelowo:
+
+```bash
+git clone https://github.com/<login>/ksc-incident-register.git
+cd ksc-incident-register
+cp .env.example .env
+docker compose up --build
+```
+
+Aplikacja będzie dostępna pod adresem `http://localhost:8000`.
+
+## Dane testowe
+
+Repozytorium zawiera wyłącznie **fikcyjne** dane testowe (katalog `testdata/`). Aplikacja nie przetwarza rzeczywistych danych osobowych.
+
+## Struktura repozytorium
+
+```
+.
+├── app/          # kod aplikacji (FastAPI)
+├── tests/        # testy automatyczne
+├── testdata/     # fikcyjne dane testowe
+├── docs/         # dokumentacja i plan projektu
+└── docker-compose.yml
+```
+
+## Autor
+
+Mateusz Gawor - Nr Albumu: 63950
+Prowadzący: Grzegorz Kawaler
+
+## Licencja
+
+MIT – zobacz [LICENSE](LICENSE).

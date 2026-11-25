@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Sekrety i konfiguracja lokalna
+.env
+.env.*
+!.env.example
+
+# Wygenerowane raporty
+output/
+*.pdf
+!docs/*.pdf
+
+# Materiały źródłowe objęte licencją (np. normy PKN) – nie publikować
+sources/
+
+# IDE / system
+.vscode/
+.idea/
+.DS_Store

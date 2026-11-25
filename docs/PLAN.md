@@ -1,0 +1,117 @@
+# Plan projektu – KSC Incident Register
+
+Dokument roboczy: zakres, wymagania, model danych, architektura. Będzie podstawą rozdziałów dokumentacji technicznej (PDF).
+
+## 1. Cel i zakres
+
+**Cel:** aplikacja webowa wspierająca podmiot kluczowy lub ważny w obsłudze incydentów i dotrzymaniu terminów zgłoszeń z art. 11 ust. 1 pkt 4–4c UKSC.
+
+**Organizacja przykładowa (fikcyjna):** *EnergoSieć Testowa sp. z o.o.* – operator systemu dystrybucyjnego energii elektrycznej, podmiot kluczowy (sektor energii, zał. nr 1 do UKSC).
+
+**Założenie zakresu:** zakres funkcji wyprowadzono z tytułu tematu i z przepisów UKSC, bo zapis „oczekiwanego rezultatu” w wykazie tematów nie jest jednoznaczny. Jeśli prowadzący go doprecyzuje, zakres zostanie dopasowany.
+
+**Poza zakresem:**
+- Aplikacja nie przekazuje raportów do systemu teleinformatycznego z art. 46 ust. 1 UKSC. Ustawa wymaga przekazania raportów tym systemem (art. 11 ust. 2), więc aplikacja przygotowuje raport, a użytkownik oznacza go jako przekazany i wpisuje numer referencyjny.
+- Aplikacja nie zawiera progów sektorowych z rozporządzenia wydanego na podstawie art. 11 ust. 4. Progi są konfigurowalne, a kryteria klasyfikacji odpowiadają art. 11 ust. 4 pkt 1–4.
+
+## 2. Podstawa prawna i normatywna
+
+Stan prawny na 9.11.2026 r.
+
+| Akt | Publikator | Wykorzystane przepisy |
+|---|---|---|
+| Ustawa z 5.07.2018 r. o krajowym systemie cyberbezpieczeństwa | t.j. Dz. U. z 2026 r. poz. 20, z późn. zm. (poz. 252, 815, 1003, 1206) | art. 2 pkt 5–7, 10; art. 10 ust. 4, 6; art. 11 ust. 1 pkt 1–5, ust. 1a, 2, 2b, 4; art. 12; art. 12a–12c; art. 73 |
+| Ustawa z 23.01.2026 r. o zmianie UKSC (NIS2) | Dz. U. z 2026 r. poz. 252 | art. 23, art. 32 pkt 1, art. 44, art. 49 (przepisy przejściowe) |
+| Ustawa z 29.05.2026 r. o zmianie ustawy o zarządzaniu kryzysowym (CER) | Dz. U. z 2026 r. poz. 815 | art. 6zv ust. 1 i 2 ustawy o zarządzaniu kryzysowym (moduł opcjonalny) |
+| Dyrektywa (UE) 2022/2555 (NIS2) | Dz. Urz. UE L 333 z 27.12.2022, str. 80 | art. 23 (do weryfikacji w EUR-Lex) |
+| PN-EN ISO/IEC 27001:2023-08 | PKN | zał. A: 5.24, 5.25, 5.26, 5.27, 5.28, 6.8 |
+
+Do pozyskania: rozporządzenie RM w sprawie progów uznania incydentu za poważny (art. 11 ust. 4 UKSC; art. 32 pkt 1 noweli).
+
+## 3. Reguły terminów (silnik deadline'ów)
+
+T_wykr – moment wykrycia incydentu, T_zgł – moment przekazania zgłoszenia z pkt 4a, T_zak – zakończenie obsługi.
+
+| Raport | Termin | Podstawa | Uwagi |
+|---|---|---|---|
+| Wczesne ostrzeżenie | T_wykr + 24 h | art. 11 ust. 1 pkt 4 | nie dotyczy podmiotu ważnego będącego podmiotem publicznym (art. 12c) |
+| Zgłoszenie incydentu poważnego | T_wykr + 72 h | art. 11 ust. 1 pkt 4a | dostawca usług zaufania: T_wykr + 24 h (art. 11 ust. 1a) |
+| Sprawozdanie okresowe | termin z wniosku CSIRT | art. 11 ust. 1 pkt 4b | uruchamiane ręcznie |
+| Sprawozdanie końcowe | T_zgł + 1 miesiąc | art. 11 ust. 1 pkt 4c | gdy obsługa trwa → sprawozdanie z postępu w tym terminie (art. 12b ust. 1), a końcowe: T_zak + 1 miesiąc (art. 12b ust. 2) |
+| *Opcja CER:* zgłoszenie incydentu istotnego | T_wyst lub T_wykr + 24 h | art. 6zv ust. 1 pkt 4 u.z.k. | tylko gdy podmiot jest podmiotem krytycznym |
+| *Opcja CER:* sprawozdanie | T_wyst + 30 dni | art. 6zv ust. 1 pkt 7 u.z.k. | |
+
+Decyzje techniczne:
+- Czas przechowywany w UTC, wyświetlany w strefie Europe/Warsaw.
+- „Miesiąc” liczony kalendarzowo (`dateutil.relativedelta`). Zasadę liczenia terminów miesięcznych sprawdzić w źródle (KC) przed opisaniem w dokumentacji.
+- Progi ostrzeżeń: termin „zbliżający się” przy < 25% pozostałego czasu, „przekroczony” po upływie.
+
+## 4. Wymagania funkcjonalne
+
+| ID | Wymaganie | Priorytet |
+|---|---|---|
+| FR-01 | Rejestr incydentów: dodawanie, edycja, lista z filtrowaniem, numer `INC-RRRR-NNNN` | MUST |
+| FR-02 | Profil podmiotu: typ (kluczowy / ważny / ważny publiczny / dostawca usług zaufania), flaga „podmiot krytyczny”, właściwy CSIRT | MUST |
+| FR-03 | Klasyfikacja: incydent / incydent poważny wg kryteriów art. 11 ust. 4 pkt 1–4; oznaczenie incydentu krytycznego nadanego przez CSIRT (art. 2 pkt 6) | MUST |
+| FR-04 | Silnik terminów wg sekcji 3, przeliczany przy każdej zmianie danych | MUST |
+| FR-05 | Statusy obsługi zgodne z art. 2 pkt 10: `ZAREJESTROWANY → ANALIZA → SKLASYFIKOWANY → OBSŁUGA → ZAMKNIĘTY`, z kontrolą dozwolonych przejść | MUST |
+| FR-06 | Statusy raportów: `WYMAGANY → SZKIC → PRZEKAZANY` (+ `PO_TERMINIE`), z datą i numerem referencyjnym przekazania | MUST |
+| FR-07 | Szablony raportów z polami z art. 12 ust. 1, art. 12 ust. 3, art. 12a, art. 12b; walidacja kompletności przed oznaczeniem „przekazany” | MUST |
+| FR-08 | Eksport raportu do PDF | MUST |
+| FR-09 | Pulpit terminów: najbliższe i przekroczone terminy | MUST |
+| FR-10 | Dziennik zmian (audit log) incydentów i raportów – kto, kiedy, co (art. 10 ust. 4 i 6) | MUST |
+| FR-11 | Oznaczanie informacji stanowiących tajemnicę prawnie chronioną (art. 12 ust. 8) – widoczne w PDF | SHOULD |
+| FR-12 | Zadanie „poinformuj użytkowników usług” dla incydentu poważnego (art. 11 ust. 2b) | SHOULD |
+| FR-13 | Logowanie i role: administrator, analityk, odczyt | SHOULD |
+| FR-14 | Eksport rejestru do CSV | COULD |
+| FR-15 | Moduł CER – drugi tor terminów dla podmiotu krytycznego | COULD |
+
+## 5. Wymagania niefunkcjonalne i bezpieczeństwa
+
+| ID | Wymaganie |
+|---|---|
+| NFR-01 | Uruchomienie jednym poleceniem `docker compose up` na czystym środowisku w czasie < 15 min |
+| NFR-02 | Konfiguracja wyłącznie przez zmienne środowiskowe; `.env.example` w repo, `.env` w `.gitignore` |
+| NFR-03 | Walidacja wszystkich danych wejściowych (Pydantic); błędne dane → czytelny komunikat, bez awarii |
+| NFR-04 | Hasła użytkowników haszowane (argon2); brak zaszytych haseł i kluczy |
+| NFR-05 | Ochrona formularzy przed CSRF; nagłówki bezpieczeństwa HTTP |
+| NFR-06 | Zapytania do bazy wyłącznie przez ORM (brak sklejania SQL) |
+| NFR-07 | Skan zależności `pip-audit` bez podatności krytycznych; wynik w dokumentacji |
+| NFR-08 | Testy automatyczne (pytest) uruchamiane w CI; lint `ruff` |
+| NFR-09 | Wyłącznie fikcyjne dane testowe |
+
+## 6. Model danych (wstępny)
+
+- **Entity** – podmiot: nazwa, NIP/KRS (fikcyjne), adres, typ, `is_critical_entity`, właściwy CSIRT.
+- **Contact** – osoby: zgłaszający / do wyjaśnień (art. 12 ust. 1 pkt 2–3); dane służbowe, fikcyjne.
+- **Incident** – numer, tytuł, opis, `occurred_at`, `detected_at`, `closed_at`, status, klasyfikacja, flagi: działanie bezprawne, wpływ transgraniczny, krytyczny (CSIRT).
+- **ClassificationAssessment** – kryteria art. 11 ust. 4: liczba użytkowników, czas oddziaływania, zasięg geograficzny, czynniki sektorowe, wynik.
+- **Report** – typ (EARLY_WARNING, NOTIFICATION, INTERIM, PROGRESS, FINAL, CER_*), termin, status, treść (JSON wg szablonu), `submitted_at`, numer referencyjny.
+- **AuditLog** – encja, id, akcja, użytkownik, znacznik czasu, diff zmian.
+- **User** – login, hash hasła, rola.
+
+Diagram ERD powstanie po zaprojektowaniu migracji (etap 2).
+
+## 7. Architektura (wstępna)
+
+```
+Przeglądarka ──HTTP──> FastAPI (Jinja2 UI + REST API)
+                          │
+                          ├── services/deadlines.py   (silnik terminów – czysta logika, testowana jednostkowo)
+                          ├── services/reports.py     (szablony + walidacja kompletności)
+                          ├── services/pdf.py         (WeasyPrint)
+                          └── SQLAlchemy ──> PostgreSQL
+```
+
+Uzasadnienie wyboru technologii trafi do dokumentacji.
+
+## 8. Scenariusz demonstracyjny (szkic)
+
+1. Uruchomienie `docker compose up`, logowanie kontem testowym.
+2. Rejestracja incydentu: ransomware na serwerze SCADA w fikcyjnym OSD, wykrycie o 08:15.
+3. Klasyfikacja jako poważny → aplikacja wylicza terminy 24 h i 72 h.
+4. Wypełnienie i eksport wczesnego ostrzeżenia do PDF, oznaczenie jako przekazane.
+5. Zgłoszenie incydentu → pojawia się termin sprawozdania końcowego (+1 miesiąc).
+6. Pulpit: przykład incydentu z danych testowych z przekroczonym terminem.
+7. Próba zapisu niekompletnego raportu → komunikat walidacji.
+8. Podgląd dziennika zmian.
