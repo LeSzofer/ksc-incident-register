@@ -54,8 +54,9 @@ Decyzje techniczne:
 | FR-02 | Profil podmiotu: typ (kluczowy / ważny / ważny publiczny / dostawca usług zaufania), flaga „podmiot krytyczny”, właściwy CSIRT | MUST |
 | FR-03 | Klasyfikacja: incydent / incydent poważny wg kryteriów art. 11 ust. 4 pkt 1–4; oznaczenie incydentu krytycznego nadanego przez CSIRT (art. 2 pkt 6) | MUST |
 | FR-04 | Silnik terminów wg sekcji 3, przeliczany przy każdej zmianie danych | MUST |
-| FR-05 | Statusy obsługi zgodne z art. 2 pkt 10: `ZAREJESTROWANY → ANALIZA → SKLASYFIKOWANY → OBSŁUGA → ZAMKNIĘTY`, z kontrolą dozwolonych przejść | MUST |
-| FR-06 | Statusy raportów: `WYMAGANY → SZKIC → PRZEKAZANY` (+ `PO_TERMINIE`), z datą i numerem referencyjnym przekazania | MUST |
+| FR-05 | Statusy obsługi zgodne z art. 2 pkt 10 i maszyna stanów z sekcji 4.1 (w tym cofnięcia i fałszywy alarm), z kontrolą dozwolonych przejść | MUST |
+| FR-06 | Statusy raportów: `WYMAGANY → SZKIC → PRZEKAZANY` (+ `PO_TERMINIE`, `NIE_DOTYCZY`), z datą i numerem referencyjnym przekazania; przekazany raport jest niezmienny | MUST |
+| FR-06a | Uzupełnienie przekazanego raportu (art. 12 ust. 5) jako osobny raport typu `UZUPEŁNIENIE`, powiązany z raportem pierwotnym, z własnym statusem, datą przekazania i PDF | MUST |
 | FR-07 | Szablony raportów z polami z art. 12 ust. 1, art. 12 ust. 3, art. 12a, art. 12b; walidacja kompletności przed oznaczeniem „przekazany” | MUST |
 | FR-08 | Eksport raportu do PDF | MUST |
 | FR-09 | Pulpit terminów: najbliższe i przekroczone terminy | MUST |
@@ -65,6 +66,40 @@ Decyzje techniczne:
 | FR-13 | Logowanie i role: administrator, analityk, odczyt | SHOULD |
 | FR-14 | Eksport rejestru do CSV | COULD |
 | FR-15 | Moduł CER – drugi tor terminów dla podmiotu krytycznego | COULD |
+
+### 4.1. Maszyna stanów obsługi incydentu
+
+```
+Ścieżka główna:  ZAREJESTROWANY → ANALIZA → SKLASYFIKOWANY → OBSŁUGA → ZAMKNIĘTY
+Cofnięcia:       SKLASYFIKOWANY → ANALIZA,  OBSŁUGA → ANALIZA
+Fałszywy alarm:  ZAREJESTROWANY | ANALIZA | SKLASYFIKOWANY → ODRZUCONY
+Statusy końcowe: ZAMKNIĘTY, ODRZUCONY
+```
+
+Przejścia do przodu:
+
+| Z | Do | Warunek |
+|---|---|---|
+| ZAREJESTROWANY | ANALIZA | – |
+| ANALIZA | SKLASYFIKOWANY | zapisana ocena klasyfikacji (ClassificationAssessment) |
+| SKLASYFIKOWANY | OBSŁUGA | – |
+| OBSŁUGA | ZAMKNIĘTY | wypełnione pole „wnioski po incydencie” (PN-EN ISO/IEC 27001:2023 zał. A 5.27); ustawia `closed_at` (T_zak) |
+
+Przejścia wstecz (obowiązkowy komentarz, wpis w dzienniku zmian):
+
+| Z | Do | Skutek |
+|---|---|---|
+| OBSŁUGA | ANALIZA | nowe informacje zmieniają obraz incydentu; po ponownej analizie incydent przechodzi znów przez SKLASYFIKOWANY |
+| SKLASYFIKOWANY | ANALIZA | reklasyfikacja. Obniżenie klasy (poważny → zwykły): raporty niewysłane → `NIE_DOTYCZY`. Podniesienie klasy: terminy dalej liczone od T_wykr, więc mogą być od razu przekroczone |
+
+Ponowne otwarcie zamkniętego incydentu (ZAMKNIĘTY → OBSŁUGA) **nie jest dozwolone** – nawrót (np. reinfekcja) rejestruje się jako nowy incydent z powiązaniem do poprzedniego.
+
+Fałszywy alarm – status końcowy `ODRZUCONY`:
+- dozwolony z: ZAREJESTROWANY, ANALIZA, SKLASYFIKOWANY;
+- wymaga uzasadnienia;
+- incydent zostaje w rejestrze (bez usuwania), raporty niewysłane → `NIE_DOTYCZY`;
+- jeśli którykolwiek raport ma status `PRZEKAZANY`, aplikacja wymaga odnotowania informacji przekazanej CSIRT (data, treść, numer referencyjny).
+- **Do weryfikacji przez autora:** czy UKSC przewiduje formalne „wycofanie” zgłoszenia, czy właściwą drogą jest uzupełnienie z art. 12 ust. 5.
 
 ## 5. Wymagania niefunkcjonalne i bezpieczeństwa
 
@@ -84,9 +119,10 @@ Decyzje techniczne:
 
 - **Entity** – podmiot: nazwa, NIP/KRS (fikcyjne), adres, typ, `is_critical_entity`, właściwy CSIRT.
 - **Contact** – osoby: zgłaszający / do wyjaśnień (art. 12 ust. 1 pkt 2–3); dane służbowe, fikcyjne.
-- **Incident** – numer, tytuł, opis, `occurred_at`, `detected_at`, `closed_at`, status, klasyfikacja, flagi: działanie bezprawne, wpływ transgraniczny, krytyczny (CSIRT).
+- **Incident** – numer, tytuł, opis, `occurred_at`, `detected_at`, `closed_at`, status, klasyfikacja, flagi: działanie bezprawne, wpływ transgraniczny, krytyczny (CSIRT); `lessons_learned` (wymagane przy zamknięciu), `rejection_reason` (przy ODRZUCONY), `related_incident_id` (nawrót).
+- **StatusTransition** – historia przejść: z, do, komentarz, użytkownik, znacznik czasu (uzupełnia AuditLog o czytelny przebieg obsługi).
 - **ClassificationAssessment** – kryteria art. 11 ust. 4: liczba użytkowników, czas oddziaływania, zasięg geograficzny, czynniki sektorowe, wynik.
-- **Report** – typ (EARLY_WARNING, NOTIFICATION, INTERIM, PROGRESS, FINAL, CER_*), termin, status, treść (JSON wg szablonu), `submitted_at`, numer referencyjny.
+- **Report** – typ (EARLY_WARNING, NOTIFICATION, INTERIM, PROGRESS, FINAL, SUPPLEMENT, CER_*), termin, status, treść (JSON wg szablonu), `submitted_at`, numer referencyjny; `parent_report_id` dla SUPPLEMENT (uzupełnienie, art. 12 ust. 5).
 - **AuditLog** – encja, id, akcja, użytkownik, znacznik czasu, diff zmian.
 - **User** – login, hash hasła, rola.
 
@@ -95,7 +131,7 @@ Diagram ERD powstanie po zaprojektowaniu migracji (etap 2).
 ## 7. Architektura (wstępna)
 
 ```
-Przeglądarka ──HTTP──> FastAPI (Jinja2 UI + REST API)
+Przeglądarka ──HTTP──> FastAPI (Jinja2 + HTMX UI, REST API dla wybranych zasobów)
                           │
                           ├── services/deadlines.py   (silnik terminów – czysta logika, testowana jednostkowo)
                           ├── services/reports.py     (szablony + walidacja kompletności)
