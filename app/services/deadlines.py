@@ -5,14 +5,18 @@ Czysta logika – bez bazy danych i HTTP, żeby dało się ją w pełni przetest
 Zasady (docs/PLAN.md sekcja 3, decyzje autora z 29.11.2026):
 - terminy 24 h i 72 h liczone są w rzeczywistych godzinach od momentu wykrycia
   (Kodeks cywilny nie reguluje terminów godzinowych); weekend i święta nic nie zmieniają,
+- termin „miesiąca od dnia” liczony jest wg art. 112 KC: kończy się z upływem dnia
+  o tej samej dacie w kolejnym miesiącu, a gdy takiego dnia nie ma – ostatniego dnia miesiąca;
+  dzień ustalany jest w czasie polskim,
 - obliczenia odbywają się w UTC, a czas polski służy tylko do wpisywania i wyświetlania,
 - art. 115 KC (przesunięcie końca terminu z soboty/święta) nie jest stosowany.
 
-Porcja 1a: wczesne ostrzeżenie i zgłoszenie. Sprawozdania – porcja 1b.
+Porcja 1a: wczesne ostrzeżenie i zgłoszenie. Porcja 1b: sprawozdania.
 """
 
+import calendar
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -31,6 +35,9 @@ class EntityType(StrEnum):
 class ReportType(StrEnum):
     EARLY_WARNING = "EARLY_WARNING"  # wczesne ostrzeżenie
     NOTIFICATION = "NOTIFICATION"  # zgłoszenie incydentu poważnego
+    INTERIM = "INTERIM"  # sprawozdanie okresowe (na wniosek CSIRT)
+    PROGRESS = "PROGRESS"  # sprawozdanie z postępu obsługi
+    FINAL = "FINAL"  # sprawozdanie końcowe
 
 
 @dataclass(frozen=True)
@@ -99,13 +106,98 @@ _RULES: dict[EntityType, tuple[tuple[ReportType, int, str], ...]] = {
 }
 
 
+def _require_aware(value: datetime, name: str) -> datetime:
+    if value.tzinfo is None:
+        raise ValueError(f"{name} podano bez strefy czasowej (użyj local_to_utc)")
+    return value.astimezone(UTC)
+
+
 def initial_deadlines(entity_type: EntityType, detected_at: datetime) -> list[Deadline]:
     """Terminy liczone od wykrycia incydentu poważnego (wczesne ostrzeżenie, zgłoszenie)."""
-    if detected_at.tzinfo is None:
-        raise ValueError("Moment wykrycia podano bez strefy czasowej (użyj local_to_utc)")
-
-    detected_utc = detected_at.astimezone(UTC)
+    detected_utc = _require_aware(detected_at, "Moment wykrycia")
     return [
         Deadline(report_type, detected_utc + timedelta(hours=hours), basis)
         for report_type, hours, basis in _RULES[entity_type]
     ]
+
+
+# --- Porcja 1b: sprawozdania ------------------------------------------------------------------
+
+_END_OF_DAY = time(23, 59, 59)
+
+
+def add_months(start: date, months: int) -> date:
+    """Data o `months` miesięcy później wg art. 112 KC.
+
+    Ten sam dzień miesiąca; gdy go nie ma (np. 30.02) – ostatni dzień miesiąca.
+    """
+    month_index = start.month - 1 + months
+    year, month = start.year + month_index // 12, month_index % 12 + 1
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(start.day, last_day))
+
+
+def end_of_day(day: date) -> datetime:
+    """Ostatnia chwila dnia w czasie polskim (23:59:59), zwrócona w UTC.
+
+    Termin „kończy się z upływem dnia” (art. 112 KC), więc raport przekazany
+    tego dnia o dowolnej godzinie jest w terminie.
+    """
+    return datetime.combine(day, _END_OF_DAY, tzinfo=WARSAW).astimezone(UTC)
+
+
+def _one_month_after_day_of(moment_utc: datetime) -> datetime:
+    """Koniec terminu „w ciągu miesiąca od dnia” danego zdarzenia (dzień wg czasu polskiego)."""
+    return end_of_day(add_months(moment_utc.astimezone(WARSAW).date(), 1))
+
+
+def reports_after_notification(
+    entity_type: EntityType,
+    notification_submitted_at: datetime,
+    handling_closed_at: datetime | None = None,
+    as_of: datetime | None = None,
+) -> list[Deadline]:
+    """Terminy sprawozdań po przekazaniu zgłoszenia (art. 11 ust. 1 pkt 4c, art. 12b).
+
+    - `notification_submitted_at` – kiedy przekazano zgłoszenie z art. 11 ust. 1 pkt 4a,
+    - `handling_closed_at` – kiedy zakończono obsługę incydentu (None = trwa),
+    - `as_of` – „teraz”; potrzebne, gdy obsługa trwa, żeby wiedzieć, czy termin już minął
+      (None = przyjmujemy, że jeszcze nie minął).
+
+    Gdy obsługa zakończyła się w terminie (najpóźniej w ostatnim dniu) – tylko sprawozdanie
+    końcowe. Gdy nie – w tym terminie sprawozdanie z postępu, a końcowe miesiąc od dnia
+    zakończenia obsługi; dopóki obsługa trwa, terminu końcowego nie da się wyznaczyć.
+    """
+    if entity_type is EntityType.WAZNY_PUBLICZNY:
+        return []  # art. 12c – bez sprawozdania z postępu i końcowego
+
+    submitted = _require_aware(notification_submitted_at, "Moment przekazania zgłoszenia")
+    closed = (
+        _require_aware(handling_closed_at, "Moment zakończenia obsługi")
+        if handling_closed_at
+        else None
+    )
+    now = _require_aware(as_of, "Moment „teraz”") if as_of else None
+
+    final_due = _one_month_after_day_of(submitted)
+
+    handled_in_time = closed <= final_due if closed else (now is None or now <= final_due)
+    if handled_in_time:
+        return [Deadline(ReportType.FINAL, final_due, "art. 11 ust. 1 pkt 4c UKSC")]
+
+    deadlines = [Deadline(ReportType.PROGRESS, final_due, "art. 12b ust. 1 UKSC")]
+    if closed:
+        deadlines.append(
+            Deadline(ReportType.FINAL, _one_month_after_day_of(closed), "art. 12b ust. 2 UKSC")
+        )
+    return deadlines
+
+
+def interim_report_deadline(entity_type: EntityType, requested_due_at: datetime) -> Deadline:
+    """Sprawozdanie okresowe – termin podaje CSIRT we wniosku (art. 11 ust. 1 pkt 4b)."""
+    if entity_type is EntityType.WAZNY_PUBLICZNY:
+        raise ValueError(
+            "Podmiot ważny publiczny nie przekazuje sprawozdania okresowego (art. 12c)"
+        )
+    due = _require_aware(requested_due_at, "Termin z wniosku CSIRT")
+    return Deadline(ReportType.INTERIM, due, "art. 11 ust. 1 pkt 4b UKSC")

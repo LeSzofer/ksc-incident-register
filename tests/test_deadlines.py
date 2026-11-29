@@ -1,10 +1,14 @@
-"""Testy silnika terminów – porcja 1a: wczesne ostrzeżenie (24 h) i zgłoszenie (72 h).
+"""Testy silnika terminów.
+
+- porcja 1a: wczesne ostrzeżenie (24 h) i zgłoszenie (72 h),
+- porcja 1b: sprawozdanie końcowe (miesiąc, art. 112 KC), sprawozdanie z postępu (art. 12b),
+  sprawozdanie okresowe na wniosek CSIRT.
 
 Przypadki testowe (TC) i oczekiwane wyniki ustalił autor (KSC-notatki, 29.11.2026).
 Czas wpisywany i porównywany jest w czasie polskim (Europe/Warsaw).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -14,8 +18,12 @@ from app.services.deadlines import (
     EntityType,
     NonexistentLocalTimeError,
     ReportType,
+    add_months,
+    end_of_day,
     initial_deadlines,
+    interim_report_deadline,
     local_to_utc,
+    reports_after_notification,
 )
 
 
@@ -76,8 +84,10 @@ def test_godzina_dwuznaczna_mozna_wskazac_jawnie():
 # --- TC4, TC5: wyjątki dla typów podmiotów --------------------------------------------------
 
 
-def test_tc4_dostawca_uslug_zaufania_zgloszenie_w_24_godziny():
+def test_tc4_dostawca_uslug_zaufania_oba_raporty_w_24_godziny():
+    # art. 11 ust. 1a skraca termin zgłoszenia; wczesne ostrzeżenie (pkt 4) nadal obowiązuje
     due = _due(EntityType.DOSTAWCA_USLUG_ZAUFANIA, "2026-12-04 18:30")
+    assert due[ReportType.EARLY_WARNING] == _warsaw("2026-12-05 18:30")
     assert due[ReportType.NOTIFICATION] == _warsaw("2026-12-05 18:30")
 
 
@@ -110,3 +120,132 @@ def test_data_bez_strefy_czasowej_jest_odrzucana():
 def test_terminy_sa_zwracane_w_utc():
     deadlines = initial_deadlines(EntityType.KLUCZOWY, _warsaw("2026-12-04 18:30"))
     assert all(d.due_at.tzinfo == UTC for d in deadlines)
+
+
+# === Porcja 1b ===============================================================================
+
+# --- Termin miesięczny wg art. 112 KC (reguła autora) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("start", "expected"),
+    [
+        (date(2027, 1, 17), date(2027, 2, 17)),  # ten sam dzień kolejnego miesiąca
+        (date(2027, 1, 30), date(2027, 2, 28)),  # TC6: brak 30.02 → ostatni dzień lutego
+        (date(2027, 1, 31), date(2027, 2, 28)),
+        (date(2028, 1, 30), date(2028, 2, 29)),  # rok przestępny
+        (date(2027, 3, 31), date(2027, 4, 30)),  # kwiecień ma 30 dni
+        (date(2026, 12, 15), date(2027, 1, 15)),  # przejście przez koniec roku
+    ],
+)
+def test_add_months_wg_art_112_kc(start, expected):
+    assert add_months(start, 1) == expected
+
+
+def test_termin_miesieczny_konczy_sie_z_uplywem_dnia():
+    assert end_of_day(date(2027, 2, 17)) == _warsaw("2027-02-17 23:59:59")
+
+
+def test_dzien_zgloszenia_liczony_w_czasie_polskim():
+    # 16.01.2027 23:30 UTC to już 17.01.2027 00:30 w Polsce → termin 17.02.2027
+    submitted = datetime(2027, 1, 16, 23, 30, tzinfo=UTC)
+    reports = _after(EntityType.KLUCZOWY, submitted, as_of=submitted)
+    assert reports[ReportType.FINAL] == _warsaw("2027-02-17 23:59:59")
+
+
+def test_termin_miesieczny_przez_zmiane_czasu():
+    reports = _after(EntityType.KLUCZOWY, _warsaw("2027-03-10 12:00"), as_of=None)
+    assert reports[ReportType.FINAL] == _warsaw("2027-04-10 23:59:59")  # już czas letni
+
+
+def test_sobota_nie_przesuwa_terminu():
+    # art. 115 KC nie stosujemy (decyzja autora): 13.03.2027 to sobota
+    reports = _after(EntityType.KLUCZOWY, _warsaw("2027-02-13 09:00"), as_of=None)
+    assert reports[ReportType.FINAL] == _warsaw("2027-03-13 23:59:59")
+
+
+# --- TC7: obsługa trwa dłużej niż miesiąc (art. 12b) ------------------------------------------
+
+ZGLOSZENIE = "2026-12-04 10:00"  # termin sprawozdania końcowego: 04.01.2027 23:59:59
+
+
+def _after(entity_type, submitted, as_of, closed=None):
+    deadlines = reports_after_notification(
+        entity_type, notification_submitted_at=submitted, handling_closed_at=closed, as_of=as_of
+    )
+    return {d.report_type: d.due_at.astimezone(WARSAW) for d in deadlines}
+
+
+def test_tc7a_obsluga_zakonczona_przed_terminem_tylko_sprawozdanie_koncowe():
+    reports = _after(
+        EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=None, closed=_warsaw("2026-12-20 15:00")
+    )
+    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59")}
+
+
+def test_tc7b_obsluga_trwa_przed_terminem_oczekiwane_sprawozdanie_koncowe():
+    reports = _after(EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=_warsaw("2026-12-20 15:00"))
+    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59")}
+
+
+def test_tc7c_obsluga_trwa_po_terminie_sprawozdanie_z_postepu():
+    reports = _after(EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=_warsaw("2027-01-10 08:00"))
+    # końcowe nieznane, dopóki obsługa się nie zakończy
+    assert reports == {ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59")}
+
+
+def test_tc7d_obsluga_zakonczona_po_terminie_postep_i_koncowe_miesiac_od_zakonczenia():
+    reports = _after(
+        EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=None, closed=_warsaw("2027-01-15 16:00")
+    )
+    assert reports == {
+        ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59"),  # art. 12b ust. 1
+        ReportType.FINAL: _warsaw("2027-02-15 23:59:59"),  # art. 12b ust. 2
+    }
+
+
+def test_zakonczenie_w_ostatnim_dniu_terminu_jest_w_terminie():
+    reports = _after(
+        EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=None, closed=_warsaw("2027-01-04 22:00")
+    )
+    assert set(reports) == {ReportType.FINAL}
+
+
+def test_podstawy_prawne_sprawozdan():
+    deadlines = reports_after_notification(
+        EntityType.KLUCZOWY,
+        notification_submitted_at=_warsaw(ZGLOSZENIE),
+        handling_closed_at=_warsaw("2027-01-15 16:00"),
+    )
+    bases = {d.report_type: d.legal_basis for d in deadlines}
+    assert bases == {
+        ReportType.PROGRESS: "art. 12b ust. 1 UKSC",
+        ReportType.FINAL: "art. 12b ust. 2 UKSC",
+    }
+
+
+# --- TC5 (rozszerzenie): podmiot ważny publiczny bez sprawozdań (art. 12c) ---------------------
+
+
+def test_tc5_podmiot_wazny_publiczny_bez_sprawozdan():
+    assert _after(EntityType.WAZNY_PUBLICZNY, _warsaw(ZGLOSZENIE), as_of=None) == {}
+    with pytest.raises(ValueError, match="art. 12c"):
+        interim_report_deadline(EntityType.WAZNY_PUBLICZNY, _warsaw("2026-12-10 12:00"))
+
+
+# --- Sprawozdanie okresowe (art. 11 ust. 1 pkt 4b) ----------------------------------------------
+
+
+def test_sprawozdanie_okresowe_w_terminie_z_wniosku_csirt():
+    deadline = interim_report_deadline(EntityType.KLUCZOWY, _warsaw("2026-12-10 12:00"))
+    assert deadline.report_type == ReportType.INTERIM
+    assert deadline.due_at == _warsaw("2026-12-10 12:00")
+    assert deadline.due_at.tzinfo == UTC
+    assert deadline.legal_basis == "art. 11 ust. 1 pkt 4b UKSC"
+
+
+def test_sprawozdania_odrzucaja_daty_bez_strefy():
+    with pytest.raises(ValueError, match="strefy czasowej"):
+        reports_after_notification(
+            EntityType.KLUCZOWY, notification_submitted_at=datetime(2026, 12, 4, 10, 0)
+        )
