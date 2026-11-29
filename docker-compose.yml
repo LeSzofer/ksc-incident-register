@@ -1,0 +1,37 @@
+# Uruchomienie: skopiuj .env.example do .env, ustaw hasło, potem `docker compose up --build`.
+# Porty są wystawione tylko na 127.0.0.1 – aplikacja i baza nie są dostępne z sieci.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ksc}
+      POSTGRES_USER: ${POSTGRES_USER:-ksc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w pliku .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PUBLISHED_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # wewnątrz sieci Compose baza jest pod nazwą usługi
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PUBLISHED_PORT:-8000}:8000"
+
+volumes:
+  pgdata:
