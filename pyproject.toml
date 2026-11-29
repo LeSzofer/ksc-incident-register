@@ -13,6 +13,8 @@ dependencies = [
     "sqlalchemy>=2.0.36,<2.1",
     "alembic>=1.14,<2.0",
     "psycopg[binary]>=3.2,<4.0",
+    # baza stref czasowych dla zoneinfo (silnik terminów) – niezależnie od systemu
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
