@@ -2,23 +2,40 @@
 
 - porcja 1a: wczesne ostrzeżenie (24 h) i zgłoszenie (72 h),
 - porcja 1b: sprawozdanie końcowe (miesiąc, art. 112 KC), sprawozdanie z postępu (art. 12b),
+<<<<<<< Updated upstream
   sprawozdanie okresowe na wniosek CSIRT.
+=======
+  sprawozdanie okresowe na wniosek CSIRT,
+- porcja 1c: stan terminu (w toku / zbliżający się / przekroczony / przekazany / nie dotyczy).
+>>>>>>> Stashed changes
 
 Przypadki testowe (TC) i oczekiwane wyniki ustalił autor (KSC-notatki, 29.11.2026).
 Czas wpisywany i porównywany jest w czasie polskim (Europe/Warsaw).
 """
 
+<<<<<<< Updated upstream
 from datetime import UTC, date, datetime
+=======
+from datetime import UTC, date, datetime, timedelta
+>>>>>>> Stashed changes
 
 import pytest
 
 from app.services.deadlines import (
     WARSAW,
     AmbiguousLocalTimeError,
+<<<<<<< Updated upstream
+=======
+    DeadlineStatus,
+>>>>>>> Stashed changes
     EntityType,
     NonexistentLocalTimeError,
     ReportType,
     add_months,
+<<<<<<< Updated upstream
+=======
+    deadline_status,
+>>>>>>> Stashed changes
     end_of_day,
     initial_deadlines,
     interim_report_deadline,
@@ -230,14 +247,30 @@ def test_podstawy_prawne_sprawozdan():
 def test_tc5_podmiot_wazny_publiczny_bez_sprawozdan():
     assert _after(EntityType.WAZNY_PUBLICZNY, _warsaw(ZGLOSZENIE), as_of=None) == {}
     with pytest.raises(ValueError, match="art. 12c"):
+<<<<<<< Updated upstream
         interim_report_deadline(EntityType.WAZNY_PUBLICZNY, _warsaw("2026-12-10 12:00"))
+=======
+        interim_report_deadline(
+            EntityType.WAZNY_PUBLICZNY,
+            requested_at=_warsaw("2026-12-08 09:00"),
+            requested_due_at=_warsaw("2026-12-10 12:00"),
+        )
+>>>>>>> Stashed changes
 
 
 # --- Sprawozdanie okresowe (art. 11 ust. 1 pkt 4b) ----------------------------------------------
 
 
 def test_sprawozdanie_okresowe_w_terminie_z_wniosku_csirt():
+<<<<<<< Updated upstream
     deadline = interim_report_deadline(EntityType.KLUCZOWY, _warsaw("2026-12-10 12:00"))
+=======
+    deadline = interim_report_deadline(
+        EntityType.KLUCZOWY,
+        requested_at=_warsaw("2026-12-08 09:00"),
+        requested_due_at=_warsaw("2026-12-10 12:00"),
+    )
+>>>>>>> Stashed changes
     assert deadline.report_type == ReportType.INTERIM
     assert deadline.due_at == _warsaw("2026-12-10 12:00")
     assert deadline.due_at.tzinfo == UTC
@@ -249,3 +282,89 @@ def test_sprawozdania_odrzucaja_daty_bez_strefy():
         reports_after_notification(
             EntityType.KLUCZOWY, notification_submitted_at=datetime(2026, 12, 4, 10, 0)
         )
+<<<<<<< Updated upstream
+=======
+
+
+# === Porcja 1c: stan terminu =================================================================
+
+WYKRYCIE = "2026-12-04 08:00"  # wczesne ostrzeżenie do 05.12 08:00 (24 h)
+
+
+def _early_warning():
+    deadlines = initial_deadlines(EntityType.KLUCZOWY, _warsaw(WYKRYCIE))
+    return next(d for d in deadlines if d.report_type is ReportType.EARLY_WARNING)
+
+
+def _status_after(hours: float, **kwargs) -> DeadlineStatus:
+    as_of = _warsaw(WYKRYCIE) + timedelta(hours=hours)
+    return deadline_status(_early_warning(), as_of=as_of, **kwargs)
+
+
+def test_termin_w_toku_gdy_zostalo_wiecej_niz_25_procent_czasu():
+    assert _status_after(17) is DeadlineStatus.W_TOKU  # zostało 7 h z 24 h (29%)
+
+
+def test_dokladnie_25_procent_to_jeszcze_w_toku():
+    assert _status_after(18) is DeadlineStatus.W_TOKU  # zostało 6 h = 25%
+
+
+def test_termin_zblizajacy_sie_ponizej_25_procent_czasu():
+    assert _status_after(18 + 1 / 60) is DeadlineStatus.ZBLIZAJACY  # zostało 5 h 59 min
+
+
+def test_w_ostatniej_chwili_terminu_jeszcze_nie_przekroczony():
+    assert _status_after(24) is DeadlineStatus.ZBLIZAJACY
+
+
+def test_termin_przekroczony_po_uplywie():
+    assert _status_after(24 + 1 / 3600) is DeadlineStatus.PRZEKROCZONY  # sekunda po terminie
+
+
+def test_raport_przekazany_w_terminie():
+    submitted = _warsaw("2026-12-04 20:00")
+    assert _status_after(40, submitted_at=submitted) is DeadlineStatus.PRZEKAZANY
+
+
+def test_raport_przekazany_po_terminie_jest_odnotowany():
+    submitted = _warsaw("2026-12-05 09:30")  # 1,5 h po terminie
+    assert _status_after(40, submitted_at=submitted) is DeadlineStatus.PRZEKAZANY_PO_TERMINIE
+
+
+def test_nie_dotyczy_ma_pierwszenstwo():
+    # np. reklasyfikacja na incydent zwykły albo fałszywy alarm (PLAN.md sekcja 4.1)
+    assert _status_after(30, not_applicable=True) is DeadlineStatus.NIE_DOTYCZY
+
+
+def test_tc8_pozna_klasyfikacja_wczesne_ostrzezenie_od_razu_przekroczone():
+    # incydent uznany za poważny dopiero 30 h po wykryciu – terminy liczą się od wykrycia
+    detected = _warsaw(WYKRYCIE)
+    classified_at = detected + timedelta(hours=30)
+    statuses = {
+        d.report_type: deadline_status(d, as_of=classified_at)
+        for d in initial_deadlines(EntityType.KLUCZOWY, detected)
+    }
+    assert statuses == {
+        ReportType.EARLY_WARNING: DeadlineStatus.PRZEKROCZONY,
+        ReportType.NOTIFICATION: DeadlineStatus.W_TOKU,  # zostało 42 h z 72 h
+    }
+
+
+def test_prog_25_procent_dla_sprawozdania_koncowego():
+    # zgłoszenie 04.12.2026 10:00 → termin 04.01.2027 23:59:59; okres ok. 31,6 doby
+    (final,) = reports_after_notification(
+        EntityType.KLUCZOWY, notification_submitted_at=_warsaw("2026-12-04 10:00")
+    )
+    assert deadline_status(final, as_of=_warsaw("2026-12-25 12:00")) is DeadlineStatus.W_TOKU
+    assert deadline_status(final, as_of=_warsaw("2026-12-28 12:00")) is DeadlineStatus.ZBLIZAJACY
+
+
+def test_kazdy_termin_zna_poczatek_okresu():
+    detected = _warsaw(WYKRYCIE)
+    assert all(d.starts_at == detected for d in initial_deadlines(EntityType.KLUCZOWY, detected))
+
+
+def test_stan_terminu_odrzuca_daty_bez_strefy():
+    with pytest.raises(ValueError, match="strefy czasowej"):
+        deadline_status(_early_warning(), as_of=datetime(2026, 12, 4, 20, 0))
+>>>>>>> Stashed changes
