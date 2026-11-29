@@ -6,7 +6,14 @@ Dokument roboczy: zakres, wymagania, model danych, architektura. Będzie podstaw
 
 **Cel:** aplikacja webowa wspierająca podmiot kluczowy lub ważny w obsłudze incydentów i dotrzymaniu terminów zgłoszeń z art. 11 ust. 1 pkt 4–4c UKSC.
 
-**Organizacja przykładowa (fikcyjna):** *EnergoSieć Testowa sp. z o.o.* – operator systemu dystrybucyjnego energii elektrycznej, podmiot kluczowy (sektor energii, zał. nr 1 do UKSC).
+**Model wdrożenia:** aplikacja uniwersalna – dla dowolnego podmiotu kluczowego lub ważnego. **Jedna instalacja = jeden podmiot** (każdy podmiot uruchamia własną kopię przez `docker compose`; dane podmiotów są fizycznie rozdzielone). Świeża instalacja jest pusta – zawiera tylko konto administratora utworzone poleceniem przy instalacji.
+
+**Dane demonstracyjne (fikcyjne):** *EnergoSieć Testowa sp. z o.o.* – operator systemu dystrybucyjnego energii elektrycznej, podmiot kluczowy (sektor energii, zał. nr 1 do UKSC). Ładowane osobnym poleceniem, tylko na potrzeby prezentacji i testów – nie są częścią czystej instalacji.
+
+**Kolejność uruchomienia u podmiotu:**
+1. Informatyk instaluje aplikację i poleceniem tworzy konto **Administratora**.
+2. Administrator wpisuje podstawowe dane podmiotu (nazwa, adres, NIP) i zakłada konta użytkowników z danymi wymaganymi do raportowania (imię, nazwisko, telefon służbowy, e-mail służbowy – art. 12 ust. 1 pkt 2–3 UKSC) i rolą.
+3. **Kierownik** uzupełnia dane podmiotu potrzebne do raportowania (m.in. numer z właściwego rejestru, siedziba, typ podmiotu, sektor, właściwy CSIRT – art. 12 ust. 1 pkt 1 UKSC) i potwierdza swoim PIN-em poprawność danych swoich oraz każdego pracownika.
 
 **Założenie zakresu:** zakres funkcji wyprowadzono z tytułu tematu i z przepisów UKSC, bo zapis „oczekiwanego rezultatu” w wykazie tematów nie jest jednoznaczny. Jeśli prowadzący go doprecyzuje, zakres zostanie dopasowany.
 
@@ -51,7 +58,7 @@ Decyzje techniczne:
 | ID | Wymaganie | Priorytet |
 |---|---|---|
 | FR-01 | Rejestr incydentów: dodawanie, edycja, lista z filtrowaniem, numer `INC-RRRR-NNNN` | MUST |
-| FR-02 | Profil podmiotu: typ (kluczowy / ważny / ważny publiczny / dostawca usług zaufania), flaga „podmiot krytyczny”, właściwy CSIRT | MUST |
+| FR-02 | Profil podmiotu (jeden na instalację). Administrator: nazwa, adres, NIP. Kierownik: numer z właściwego rejestru, siedziba, typ (kluczowy / ważny / ważny publiczny / dostawca usług zaufania), sektor/podsektor, flaga „podmiot krytyczny”, właściwy CSIRT | MUST |
 | FR-03 | Klasyfikacja: incydent / incydent poważny wg kryteriów art. 11 ust. 4 pkt 1–4; oznaczenie incydentu krytycznego nadanego przez CSIRT (art. 2 pkt 6) | MUST |
 | FR-04 | Silnik terminów wg sekcji 3, przeliczany przy każdej zmianie danych | MUST |
 | FR-05 | Statusy obsługi zgodne z art. 2 pkt 10 i maszyna stanów z sekcji 4.1 (w tym cofnięcia i fałszywy alarm), z kontrolą dozwolonych przejść | MUST |
@@ -63,9 +70,13 @@ Decyzje techniczne:
 | FR-10 | Dziennik zmian (audit log) incydentów i raportów – kto, kiedy, co (art. 10 ust. 4 i 6) | MUST |
 | FR-11 | Oznaczanie informacji stanowiących tajemnicę prawnie chronioną (art. 12 ust. 8) – widoczne w PDF | SHOULD |
 | FR-12 | Zadanie „poinformuj użytkowników usług” dla incydentu poważnego (art. 11 ust. 2b) | SHOULD |
-| FR-13 | Logowanie i role: administrator, analityk, odczyt | SHOULD |
+| FR-13 | Logowanie i role: **Administrator** (tylko konta użytkowników i podstawowe dane podmiotu, bez wglądu w incydenty, notatki i raporty), **Kierownik** (wgląd we wszystko, modyfikacje, weryfikacja użytkowników), **Pracownik** (rejestracja i obsługa incydentów, raporty, osoba kontaktowa dla CSIRT). Po 5 nieudanych próbach blokada konta na 30 min (wcześniej odblokowuje Kierownik). Sesja: 30 min bezczynności + 5 min na potwierdzenie | MUST |
 | FR-14 | Eksport rejestru do CSV | COULD |
 | FR-15 | Moduł CER – drugi tor terminów dla podmiotu krytycznego | COULD |
+| FR-16 | Czysta instalacja: pusta baza, pierwsze konto Administratora tworzone poleceniem (bez domyślnego hasła w kodzie i konfiguracji) | MUST |
+| FR-17 | Weryfikacja użytkowników: Kierownik potwierdza osobnym PIN-em (6 cyfr, hash argon2, ustawiany przy pierwszym logowaniu; po 5 błędnych próbach blokada, reset przez Administratora wymusza ustawienie nowego PIN-u przez Kierownika) poprawność danych swoich i każdego pracownika; zmiana danych kontaktowych kasuje potwierdzenie. Użytkownik niezweryfikowany pracuje z incydentami, ale nie może być osobą zgłaszającą / do wyjaśnień ani oznaczyć raportu jako przekazany | MUST |
+| FR-18 | Notatki do zgłoszeń: krótkie notatki przypisane do incydentu (rodzaje: wysłane do CSIRT, zbieranie informacji, wewnętrzna / przekazanie sprawy), panel notatek z odnośnikiem do zgłoszenia | SHOULD |
+| FR-19 | Dane demonstracyjne (fikcyjny podmiot i 2–3 incydenty) ładowane osobnym poleceniem | SHOULD |
 
 ### 4.1. Maszyna stanów obsługi incydentu
 
@@ -117,14 +128,15 @@ Fałszywy alarm – status końcowy `ODRZUCONY`:
 
 ## 6. Model danych (wstępny)
 
-- **Entity** – podmiot: nazwa, NIP/KRS (fikcyjne), adres, typ, `is_critical_entity`, właściwy CSIRT.
-- **Contact** – osoby: zgłaszający / do wyjaśnień (art. 12 ust. 1 pkt 2–3); dane służbowe, fikcyjne.
+- **Entity** – podmiot (dokładnie jeden rekord na instalację). Część Administratora: nazwa, adres, NIP. Część Kierownika: numer z właściwego rejestru, siedziba, typ, sektor/podsektor, `is_critical_entity`, właściwy CSIRT.
+- **User** – login, hash hasła (argon2), rola (ADMIN / KIEROWNIK / PRACOWNIK); dane kontaktowe do raportów (art. 12 ust. 1 pkt 2–3): imię, nazwisko, telefon służbowy, e-mail służbowy; licznik nieudanych logowań, `locked_until`; weryfikacja: `verified_at`, `verified_by_id` (kasowane przy zmianie danych kontaktowych); dla Kierownika hash PIN-u (argon2). Osoby zgłaszające i do wyjaśnień w raportach = zweryfikowani użytkownicy (zastępuje osobną encję Contact).
+- **Csirt** – słownik CSIRT (MON, NASK, GOV, sektorowe) do wyboru w profilu podmiotu.
+- **Note** – notatka do incydentu: rodzaj, treść, autor, znacznik czasu.
 - **Incident** – numer, tytuł, opis, `occurred_at`, `detected_at`, `closed_at`, status, klasyfikacja, flagi: działanie bezprawne, wpływ transgraniczny, krytyczny (CSIRT); `lessons_learned` (wymagane przy zamknięciu), `rejection_reason` (przy ODRZUCONY), `related_incident_id` (nawrót).
 - **StatusTransition** – historia przejść: z, do, komentarz, użytkownik, znacznik czasu (uzupełnia AuditLog o czytelny przebieg obsługi).
 - **ClassificationAssessment** – kryteria art. 11 ust. 4: liczba użytkowników, czas oddziaływania, zasięg geograficzny, czynniki sektorowe, wynik.
 - **Report** – typ (EARLY_WARNING, NOTIFICATION, INTERIM, PROGRESS, FINAL, SUPPLEMENT, CER_*), termin, status, treść (JSON wg szablonu), `submitted_at`, numer referencyjny; `parent_report_id` dla SUPPLEMENT (uzupełnienie, art. 12 ust. 5).
-- **AuditLog** – encja, id, akcja, użytkownik, znacznik czasu, diff zmian.
-- **User** – login, hash hasła, rola.
+- **AuditLog** – encja, id, akcja, użytkownik, znacznik czasu, diff zmian (w tym potwierdzenia PIN-em i odblokowania kont).
 
 Diagram ERD powstanie po zaprojektowaniu migracji (etap 2).
 
@@ -143,7 +155,7 @@ Uzasadnienie wyboru technologii trafi do dokumentacji.
 
 ## 8. Scenariusz demonstracyjny (szkic)
 
-1. Uruchomienie `docker compose up`, logowanie kontem testowym.
+1. Czysta instalacja: `docker compose up`, utworzenie konta Administratora poleceniem, Administrator wpisuje dane podmiotu i zakłada Kierownika; Kierownik uzupełnia profil i potwierdza dane PIN-em. Następnie załadowanie danych demonstracyjnych.
 2. Rejestracja incydentu: ransomware na serwerze SCADA w fikcyjnym OSD, wykrycie o 08:15.
 3. Klasyfikacja jako poważny → aplikacja wylicza terminy 24 h i 72 h.
 4. Wypełnienie i eksport wczesnego ostrzeżenia do PDF, oznaczenie jako przekazane.
