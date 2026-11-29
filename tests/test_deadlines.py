@@ -2,40 +2,26 @@
 
 - porcja 1a: wczesne ostrzeżenie (24 h) i zgłoszenie (72 h),
 - porcja 1b: sprawozdanie końcowe (miesiąc, art. 112 KC), sprawozdanie z postępu (art. 12b),
-<<<<<<< Updated upstream
-  sprawozdanie okresowe na wniosek CSIRT.
-=======
   sprawozdanie okresowe na wniosek CSIRT,
 - porcja 1c: stan terminu (w toku / zbliżający się / przekroczony / przekazany / nie dotyczy).
->>>>>>> Stashed changes
 
 Przypadki testowe (TC) i oczekiwane wyniki ustalił autor (KSC-notatki, 29.11.2026).
 Czas wpisywany i porównywany jest w czasie polskim (Europe/Warsaw).
 """
 
-<<<<<<< Updated upstream
-from datetime import UTC, date, datetime
-=======
 from datetime import UTC, date, datetime, timedelta
->>>>>>> Stashed changes
 
 import pytest
 
 from app.services.deadlines import (
     WARSAW,
     AmbiguousLocalTimeError,
-<<<<<<< Updated upstream
-=======
     DeadlineStatus,
->>>>>>> Stashed changes
     EntityType,
     NonexistentLocalTimeError,
     ReportType,
     add_months,
-<<<<<<< Updated upstream
-=======
     deadline_status,
->>>>>>> Stashed changes
     end_of_day,
     initial_deadlines,
     interim_report_deadline,
@@ -247,30 +233,22 @@ def test_podstawy_prawne_sprawozdan():
 def test_tc5_podmiot_wazny_publiczny_bez_sprawozdan():
     assert _after(EntityType.WAZNY_PUBLICZNY, _warsaw(ZGLOSZENIE), as_of=None) == {}
     with pytest.raises(ValueError, match="art. 12c"):
-<<<<<<< Updated upstream
-        interim_report_deadline(EntityType.WAZNY_PUBLICZNY, _warsaw("2026-12-10 12:00"))
-=======
         interim_report_deadline(
             EntityType.WAZNY_PUBLICZNY,
             requested_at=_warsaw("2026-12-08 09:00"),
             requested_due_at=_warsaw("2026-12-10 12:00"),
         )
->>>>>>> Stashed changes
 
 
 # --- Sprawozdanie okresowe (art. 11 ust. 1 pkt 4b) ----------------------------------------------
 
 
 def test_sprawozdanie_okresowe_w_terminie_z_wniosku_csirt():
-<<<<<<< Updated upstream
-    deadline = interim_report_deadline(EntityType.KLUCZOWY, _warsaw("2026-12-10 12:00"))
-=======
     deadline = interim_report_deadline(
         EntityType.KLUCZOWY,
         requested_at=_warsaw("2026-12-08 09:00"),
         requested_due_at=_warsaw("2026-12-10 12:00"),
     )
->>>>>>> Stashed changes
     assert deadline.report_type == ReportType.INTERIM
     assert deadline.due_at == _warsaw("2026-12-10 12:00")
     assert deadline.due_at.tzinfo == UTC
@@ -282,8 +260,6 @@ def test_sprawozdania_odrzucaja_daty_bez_strefy():
         reports_after_notification(
             EntityType.KLUCZOWY, notification_submitted_at=datetime(2026, 12, 4, 10, 0)
         )
-<<<<<<< Updated upstream
-=======
 
 
 # === Porcja 1c: stan terminu =================================================================
@@ -367,4 +343,3 @@ def test_kazdy_termin_zna_poczatek_okresu():
 def test_stan_terminu_odrzuca_daty_bez_strefy():
     with pytest.raises(ValueError, match="strefy czasowej"):
         deadline_status(_early_warning(), as_of=datetime(2026, 12, 4, 20, 0))
->>>>>>> Stashed changes
