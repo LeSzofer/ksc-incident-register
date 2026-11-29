@@ -44,7 +44,7 @@ Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 20
 
 - Python 3.12, FastAPI
 - PostgreSQL 16, SQLAlchemy 2, Alembic
-- Jinja2 (interfejs webowy), WeasyPrint (eksport PDF)
+- Jinja2 + HTMX (interfejs webowy), WeasyPrint (eksport PDF)
 - pytest, ruff, pip-audit, GitHub Actions
 - Docker Compose
 
@@ -55,16 +55,30 @@ Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 20
 
 ## Instalacja i uruchomienie
 
-> Sekcja zostanie uzupełniona, gdy powstanie szkielet aplikacji. Docelowo:
-
 ```bash
-git clone https://github.com/<login>/ksc-incident-register.git
+git clone https://github.com/LeSzofer/ksc-incident-register.git
 cd ksc-incident-register
-cp .env.example .env
+cp .env.example .env        # ustaw własne POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-Aplikacja będzie dostępna pod adresem `http://localhost:8000`.
+Aplikacja jest dostępna pod adresem `http://localhost:8000`. Kontrola stanu:
+
+- `GET /health` – aplikacja działa,
+- `GET /health/ready` – aplikacja ma połączenie z bazą (503, gdy baza jest niedostępna).
+
+Porty aplikacji i bazy są wystawione wyłącznie na `127.0.0.1`. Migracje bazy (Alembic) uruchamiają się automatycznie przy starcie kontenera.
+
+### Testy i lint (bez Dockera)
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip
+ruff check . && ruff format --check .
+pytest
+```
+
+Testy jednostkowe nie wymagają działającej bazy.
 
 ## Dane testowe
 
@@ -75,6 +89,12 @@ Repozytorium zawiera wyłącznie **fikcyjne** dane testowe (katalog `testdata/`)
 ```
 .
 ├── app/          # kod aplikacji (FastAPI)
+│   ├── api/      #   endpointy HTTP
+│   ├── models/   #   modele ORM (SQLAlchemy)
+│   ├── services/ #   logika domenowa (silnik terminów, raporty, PDF)
+│   ├── templates/#   widoki Jinja2 + HTMX
+│   └── static/
+├── alembic/      # migracje bazy danych
 ├── tests/        # testy automatyczne
 ├── testdata/     # fikcyjne dane testowe
 ├── docs/         # dokumentacja i plan projektu
