@@ -4,7 +4,8 @@ Reguły są w czystej logice (incident_workflow, report_rules, deadlines); tu ty
 do danych. Funkcje robią `flush`, a zatwierdzenie transakcji (`commit`) należy do wywołującego.
 """
 
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -18,23 +19,16 @@ from app.models import (
     Report,
     StatusTransition,
 )
-from app.services.deadlines import WARSAW, EntityType, ReportType
+from app.services.deadlines import WARSAW, EntityType, ReportType, to_utc
 from app.services.incident_workflow import (
     IncidentStatus,
     TransitionKind,
     TransitionRequest,
     validate_transition,
 )
-from app.services.report_rules import ReportState, can_submit, transition_effects
+from app.services.report_rules import CSIRT_NOTICES, ReportState, can_submit, transition_effects
 
-_NOTICES = (ReportType.EARLY_WARNING, ReportType.NOTIFICATION)
 _SINGLE_EXEMPT = (ReportType.INTERIM, ReportType.SUPPLEMENT)  # tych może być wiele
-
-
-def _utc(value: datetime, name: str) -> datetime:
-    if value.tzinfo is None:
-        raise ValueError(f"{name} podano bez strefy czasowej (użyj local_to_utc)")
-    return value.astimezone(UTC)
 
 
 def _entity_type(session: Session) -> EntityType | None:
@@ -75,8 +69,8 @@ def register_incident(
     """Rejestruje incydent (status ZAREJESTROWANY). Rok w numerze = rok wykrycia (czas polski)."""
     if not title or not title.strip():
         raise ValueError("Tytuł incydentu jest wymagany")
-    detected = _utc(detected_at, "Moment wykrycia")
-    occurred = _utc(occurred_at, "Moment wystąpienia") if occurred_at else None
+    detected = to_utc(detected_at, "Moment wykrycia")
+    occurred = to_utc(occurred_at, "Moment wystąpienia") if occurred_at else None
     if occurred and occurred > detected:
         raise ValueError("Moment wystąpienia nie może być późniejszy niż moment wykrycia")
 
@@ -101,10 +95,21 @@ def change_status(
     *,
     at: datetime,
 ) -> TransitionKind:
-    """Zmienia status po sprawdzeniu w maszynie stanów i stosuje skutki dla raportów (2b)."""
-    moment = _utc(at, "Moment zmiany statusu")
-    kind = validate_transition(incident.status, target, request)
+    """Zmienia status po sprawdzeniu w maszynie stanów i stosuje skutki dla raportów (2b).
+
+    Fakty o incydencie (czy jest ocena klasyfikacji, czy coś poszło do CSIRT) bierzemy z bazy,
+    a nie z `request` – wywołujący nie może ich „obejść”.
+    """
+    moment = to_utc(at, "Moment zmiany statusu")
     reports = _reports(session, incident)
+    request = replace(
+        request,
+        has_classification=incident.is_serious is not None,
+        has_submitted_reports=any(
+            r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports
+        ),
+    )
+    kind = validate_transition(incident.status, target, request)
     effects = transition_effects(
         _entity_type(session),
         incident.status,
@@ -163,7 +168,7 @@ def classify(
     """Zapisuje ocenę wg art. 11 ust. 4 UKSC i przechodzi ANALIZA → SKLASYFIKOWANY."""
     if not justification or not justification.strip():
         raise ValueError("Uzasadnienie klasyfikacji jest wymagane")
-    moment = _utc(at, "Moment klasyfikacji")
+    moment = to_utc(at, "Moment klasyfikacji")
     assessment = ClassificationAssessment(
         incident_id=incident.id,
         is_serious=is_serious,
@@ -198,7 +203,7 @@ def mark_submitted(
     """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny)."""
     if not reference_number or not reference_number.strip():
         raise ValueError("Podaj numer referencyjny z systemu, którym przekazano raport")
-    moment = _utc(at, "Moment przekazania")
+    moment = to_utc(at, "Moment przekazania")
     incident = session.get(Incident, report.incident_id)
     reports = _reports(session, incident)
     can_submit(
@@ -206,10 +211,14 @@ def mark_submitted(
         incident.status,
         entity_type=_entity_type(session),
         is_serious=incident.is_serious,
-        reports=_states([r for r in reports if r.id != report.id] + [report]),
+        # pozostałe okresowe / uzupełnienia nie blokują tego raportu – może ich być wiele
+        reports=_states(
+            [r for r in reports if r.id != report.id and r.report_type not in _SINGLE_EXEMPT]
+            + [report]
+        ),
     )
     if report.report_type is ReportType.SUPPLEMENT:
-        notices = [r for r in reports if r.report_type in _NOTICES and r.submitted_at]
+        notices = [r for r in reports if r.report_type in CSIRT_NOTICES and r.submitted_at]
         report.parent_report_id = max(notices, key=lambda r: r.submitted_at).id
     report.submitted_at = moment
     report.reference_number = reference_number.strip()

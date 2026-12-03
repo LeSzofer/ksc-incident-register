@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import ClassificationAssessment, Entity, Report
 from app.services.deadlines import EntityType, ReportType, local_to_utc
-from app.services.incident_workflow import IncidentStatus, TransitionRequest
+from app.services.incident_workflow import IncidentStatus, TransitionError, TransitionRequest
 from app.services.incidents import change_status, classify, mark_submitted, register_incident
 from app.services.report_rules import ReportRuleError
 
@@ -233,3 +233,37 @@ def test_wiele_uzupelnien_dozwolone(db):
     incident = _serious(db)
     db.add_all([Report(incident_id=incident.id, report_type=R.SUPPLEMENT) for _ in range(2)])
     db.flush()
+
+
+def test_odrzucenie_po_wyslaniu_wymaga_informacji_dla_csirt_nawet_bez_flagi(db):
+    # fakt „raport poszedł do CSIRT” aplikacja bierze z bazy, nie z żądania
+    _profile(db)
+    incident = _serious(db)
+    mark_submitted(
+        db,
+        _reports(db, incident)[R.EARLY_WARNING],
+        at=_t("2026-12-04 12:30"),
+        reference_number="A1",
+    )
+    with pytest.raises(TransitionError, match="informację przekazaną CSIRT"):
+        change_status(
+            db,
+            incident,
+            S.ODRZUCONY,
+            TransitionRequest(rejection_reason="Test UPS"),
+            at=_t("2026-12-04 14:00"),
+        )
+
+
+def test_kolejne_sprawozdanie_okresowe_po_przekazaniu_pierwszego(db):
+    _profile(db)
+    incident = _serious(db)
+    mark_submitted(
+        db, _reports(db, incident)[R.NOTIFICATION], at=_t("2026-12-05 10:00"), reference_number="Z1"
+    )
+    first, second = (Report(incident_id=incident.id, report_type=R.INTERIM) for _ in range(2))
+    db.add_all([first, second])
+    db.flush()
+    mark_submitted(db, first, at=_t("2026-12-10 10:00"), reference_number="O1")
+    mark_submitted(db, second, at=_t("2026-12-20 10:00"), reference_number="O2")
+    assert second.submitted_at == _t("2026-12-20 10:00")

@@ -10,12 +10,12 @@ w bazie (raporty „nie dotyczy”, data zamknięcia) wykona warstwa danych na p
 """
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 
-from app.services.deadlines import EntityType, ReportType, initial_deadlines
+from app.services.deadlines import EntityType, ReportType, initial_deadlines, to_utc
 from app.services.incident_workflow import IncidentStatus
 
-_CSIRT_NOTICES = {ReportType.EARLY_WARNING, ReportType.NOTIFICATION}  # wymagają incydentu poważnego
+CSIRT_NOTICES = {ReportType.EARLY_WARNING, ReportType.NOTIFICATION}  # wymagają incydentu poważnego
 _REPORTS_AFTER_NOTIFICATION = {ReportType.FINAL, ReportType.PROGRESS, ReportType.INTERIM}
 _CLASSIFIED = {IncidentStatus.SKLASYFIKOWANY, IncidentStatus.OBSLUGA, IncidentStatus.ZAMKNIETY}
 # art. 12c – podmiot ważny publiczny przekazuje tylko zgłoszenie (i jego uzupełnienia)
@@ -61,7 +61,7 @@ def _state(reports: list[ReportState], report_type: ReportType) -> ReportState |
 
 
 def _any_notice_submitted(reports: list[ReportState]) -> bool:
-    return any(r.submitted for r in reports if r.report_type in _CSIRT_NOTICES)
+    return any(r.submitted for r in reports if r.report_type in CSIRT_NOTICES)
 
 
 def can_submit(
@@ -78,12 +78,12 @@ def can_submit(
 
     if report_type is ReportType.SUPPLEMENT:
         if not _any_notice_submitted(reports):
-            problems.append(
-                "Uzupełnienie dotyczy przekazanego wcześniej wczesnego ostrzeżenia lub zgłoszenia "
-                "(art. 12 ust. 5 UKSC)"
+            raise ReportRuleError(
+                [
+                    "Uzupełnienie dotyczy przekazanego wcześniej wczesnego ostrzeżenia lub "
+                    "zgłoszenia (art. 12 ust. 5 UKSC)"
+                ]
             )
-        if problems:
-            raise ReportRuleError(problems)
         return
 
     if status is IncidentStatus.ODRZUCONY:
@@ -102,7 +102,7 @@ def can_submit(
             ["Ten raport został już przekazany – nowe informacje przekaż jako uzupełnienie"]
         )
 
-    if report_type in _CSIRT_NOTICES and not (is_serious and status in _CLASSIFIED):
+    if report_type in CSIRT_NOTICES and not (is_serious and status in _CLASSIFIED):
         # P2: wczesne ostrzeżenie dopiero po klasyfikacji jako poważny
         problems.append(
             "Wczesne ostrzeżenie i zgłoszenie dotyczą incydentu poważnego – najpierw sklasyfikuj "
@@ -136,9 +136,7 @@ def transition_effects(
       a jeśli coś już poszło do CSIRT – wymagane uzupełnienie,
     - zamknięcie → data zakończenia obsługi; obowiązki raportowe zostają (scenariusz S1).
     """
-    if at.tzinfo is None:
-        raise ValueError("Moment przejścia podano bez strefy czasowej")
-    at = at.astimezone(UTC)
+    at = to_utc(at, "Moment przejścia")
     # `current` nie wpływa dziś na wynik (skutki zależą od statusu docelowego) – parametr zostaje,
     # żeby wywołanie zawsze opisywało całe przejście „skąd → dokąd”.
 

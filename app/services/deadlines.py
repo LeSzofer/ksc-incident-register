@@ -117,7 +117,8 @@ _RULES: dict[EntityType, tuple[tuple[ReportType, int, str], ...]] = {
 }
 
 
-def _require_aware(value: datetime, name: str) -> datetime:
+def to_utc(value: datetime, name: str) -> datetime:
+    """Czas ze strefą → UTC; czas bez strefy to błąd (nie wiadomo, czy polski czy UTC)."""
     if value.tzinfo is None:
         raise ValueError(f"{name} podano bez strefy czasowej (użyj local_to_utc)")
     return value.astimezone(UTC)
@@ -125,7 +126,7 @@ def _require_aware(value: datetime, name: str) -> datetime:
 
 def initial_deadlines(entity_type: EntityType, detected_at: datetime) -> list[Deadline]:
     """Terminy liczone od wykrycia incydentu poważnego (wczesne ostrzeżenie, zgłoszenie)."""
-    detected_utc = _require_aware(detected_at, "Moment wykrycia")
+    detected_utc = to_utc(detected_at, "Moment wykrycia")
     return [
         Deadline(report_type, detected_utc, detected_utc + timedelta(hours=hours), basis)
         for report_type, hours, basis in _RULES[entity_type]
@@ -182,13 +183,11 @@ def reports_after_notification(
     if entity_type is EntityType.WAZNY_PUBLICZNY:
         return []  # art. 12c – bez sprawozdania z postępu i końcowego
 
-    submitted = _require_aware(notification_submitted_at, "Moment przekazania zgłoszenia")
+    submitted = to_utc(notification_submitted_at, "Moment przekazania zgłoszenia")
     closed = (
-        _require_aware(handling_closed_at, "Moment zakończenia obsługi")
-        if handling_closed_at
-        else None
+        to_utc(handling_closed_at, "Moment zakończenia obsługi") if handling_closed_at else None
     )
-    now = _require_aware(as_of, "Moment „teraz”") if as_of else None
+    now = to_utc(as_of, "Moment „teraz”") if as_of else None
 
     final_due = _one_month_after_day_of(submitted)
 
@@ -217,8 +216,8 @@ def interim_report_deadline(
         raise ValueError(
             "Podmiot ważny publiczny nie przekazuje sprawozdania okresowego (art. 12c)"
         )
-    start = _require_aware(requested_at, "Moment wpływu wniosku CSIRT")
-    due = _require_aware(requested_due_at, "Termin z wniosku CSIRT")
+    start = to_utc(requested_at, "Moment wpływu wniosku CSIRT")
+    due = to_utc(requested_due_at, "Termin z wniosku CSIRT")
     return Deadline(ReportType.INTERIM, start, due, "art. 11 ust. 1 pkt 4b UKSC")
 
 
@@ -246,9 +245,9 @@ def deadline_status(
     if not_applicable:
         return DeadlineStatus.NIE_DOTYCZY
 
-    now = _require_aware(as_of, "Moment „teraz”")
+    now = to_utc(as_of, "Moment „teraz”")
     if submitted_at is not None:
-        submitted = _require_aware(submitted_at, "Moment przekazania raportu")
+        submitted = to_utc(submitted_at, "Moment przekazania raportu")
         if submitted <= deadline.due_at:
             return DeadlineStatus.PRZEKAZANY
         return DeadlineStatus.PRZEKAZANY_PO_TERMINIE
