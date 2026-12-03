@@ -38,6 +38,7 @@ class ReportType(StrEnum):
     INTERIM = "INTERIM"  # sprawozdanie okresowe (na wniosek CSIRT)
     PROGRESS = "PROGRESS"  # sprawozdanie z postępu obsługi
     FINAL = "FINAL"  # sprawozdanie końcowe
+    SUPPLEMENT = "SUPPLEMENT"  # uzupełnienie (art. 12 ust. 5) – bez osobnego terminu
 
 
 @dataclass(frozen=True)

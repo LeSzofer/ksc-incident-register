@@ -5,8 +5,24 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 ## [Unreleased]
 
 ### Added
-- Opis projektu (README), plan projektu z wymaganiami i harmonogramem (docs/PLAN.md).
+- Opis projektu (README), plan projektu z wymaganiami i architekturą (docs/PLAN.md).
 - Licencja MIT, .gitignore.
+- Model statusów obsługi incydentu: cofnięcia, status ODRZUCONY (fałszywy alarm), raport UZUPEŁNIENIE (docs/PLAN.md, sekcja 4.1).
 - Szkielet aplikacji FastAPI: konfiguracja ze zmiennych środowiskowych, połączenie z PostgreSQL (SQLAlchemy 2), Alembic, healthcheck `/health` i `/health/ready`.
 - Docker Compose (aplikacja + PostgreSQL 16), `.env.example`.
 - CI w GitHub Actions: ruff i pytest.
+- Silnik terminów (`app/services/deadlines.py`):
+  - wczesne ostrzeżenie 24 h i zgłoszenie 72 h od momentu wykrycia (art. 11 ust. 1 pkt 4 i 4a UKSC), wyjątki dla dostawcy usług zaufania (art. 11 ust. 1a) i podmiotu ważnego publicznego (art. 12c),
+  - sprawozdanie końcowe miesiąc od dnia zgłoszenia wg art. 112 KC (art. 11 ust. 1 pkt 4c), sprawozdanie z postępu i końcowe po zakończeniu obsługi (art. 12b), sprawozdanie okresowe na wniosek CSIRT (pkt 4b),
+  - stan terminu: w toku, zbliżający się (< 25% czasu), przekroczony, przekazany, przekazany po terminie, nie dotyczy,
+  - kontrola godzin nieistniejących i dwuznacznych przy zmianie czasu.
+- Zależność `tzdata` (baza stref czasowych niezależna od systemu).
+- Maszyna stanów obsługi incydentu (`app/services/incident_workflow.py`): ścieżka główna wg etapów obsługi (art. 2 pkt 10 UKSC), cofnięcia z komentarzem, fałszywy alarm (ODRZUCONY) z uzasadnieniem, wymagane wnioski przy zamknięciu.
+- Reguły raportów (`app/services/report_rules.py`): wczesne ostrzeżenie i zgłoszenie dopiero po klasyfikacji jako poważny, raporty „nie dotyczy” po obniżeniu klasy lub odrzuceniu, uzupełnienie dla CSIRT (art. 12 ust. 5) po zmianie po przekazaniu i przy zmianie osoby kontaktowej; zamknięcie nie znosi zgłoszenia ani sprawozdań.
+- Testy scenariuszy obsługi opisanych przez autora (DDoS, ransomware, rekonesans i atak na PLC).
+
+### Changed
+- Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
+
+### Fixed
+- Brakujące pliki konfiguracji i położenie `alembic.ini` w katalogu głównym.
