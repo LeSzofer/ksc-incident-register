@@ -21,16 +21,21 @@ class Base(DeclarativeBase):
 
 
 # rejestracja modeli w Base.metadata (Alembic); import na końcu, bo modele dziedziczą z Base
+from app.models.audit import AuditLog  # noqa: E402
 from app.models.entity import Entity  # noqa: E402
 from app.models.incident import Incident, IncidentCounter, StatusTransition  # noqa: E402
 from app.models.report import ClassificationAssessment, Report  # noqa: E402
+from app.models.user import Role, User  # noqa: E402
 
 __all__ = [
+    "AuditLog",
     "Base",
     "ClassificationAssessment",
     "Entity",
     "Incident",
     "IncidentCounter",
     "Report",
+    "Role",
     "StatusTransition",
+    "User",
 ]
