@@ -58,6 +58,8 @@ class Incident(Base):
     lessons_learned: Mapped[str | None] = mapped_column(Text)  # wymagane przy zamknięciu
     rejection_reason: Mapped[str | None] = mapped_column(Text)  # wymagane przy ODRZUCONY
     related_incident_id: Mapped[int | None] = mapped_column(ForeignKey("incident.id"))  # nawrót
+    # opiekun zgłoszenia – zmienia go Kierownik (zastępstwo, decyzja P4)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

@@ -20,9 +20,20 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Maszyna stanów obsługi incydentu (`app/services/incident_workflow.py`): ścieżka główna wg etapów obsługi (art. 2 pkt 10 UKSC), cofnięcia z komentarzem, fałszywy alarm (ODRZUCONY) z uzasadnieniem, wymagane wnioski przy zamknięciu.
 - Reguły raportów (`app/services/report_rules.py`): wczesne ostrzeżenie i zgłoszenie dopiero po klasyfikacji jako poważny, raporty „nie dotyczy” po obniżeniu klasy lub odrzuceniu, uzupełnienie dla CSIRT (art. 12 ust. 5) po zmianie po przekazaniu i przy zmianie osoby kontaktowej; zamknięcie nie znosi zgłoszenia ani sprawozdań.
 - Testy scenariuszy obsługi opisanych przez autora (DDoS, ransomware, rekonesans i atak na PLC).
+- Model danych w PostgreSQL z migracjami Alembic (moduł 3):
+  - katalog sektorów i podsektorów z załączników nr 1 i 2 do UKSC, walidacja NIP i REGON (sumy kontrolne) oraz KRS,
+  - profil podmiotu (jeden na instalację) – część Administratora i Kierownika wg art. 7 ust. 2 i art. 12 ust. 1 pkt 1 UKSC,
+  - incydenty z numerem INC-RRRR-NNNN, historią statusów i opiekunem zgłoszenia,
+  - ocena klasyfikacji wg art. 11 ust. 4 UKSC i raporty (przekazanie z numerem referencyjnym, uzupełnienia),
+  - użytkownicy (Administrator / Kierownik / Pracownik, dane kontaktowe z art. 12 ust. 1 pkt 2–3, weryfikacja kasowana przy zmianie danych),
+  - automatyczny dziennik zmian (kto, kiedy, co; tylko do dopisywania, skróty haseł maskowane – art. 10 ust. 4 i 6 UKSC).
+- Dane demonstracyjne: `python -m app.demo` (fikcyjna EnergoSieć Testowa, 3 incydenty).
+- Testy bazodanowe na PostgreSQL także w CI.
 
 ### Changed
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
 
 ### Fixed
 - Brakujące pliki konfiguracji i położenie `alembic.ini` w katalogu głównym.
+- Połączenie z bazą przez `127.0.0.1` zamiast `localhost` (na Windows zawieszało się na IPv6).
+- Kolejne sprawozdanie okresowe nie jest już blokowane po przekazaniu wcześniejszego; zmiana statusu bierze fakty (ocena klasyfikacji, przekazane raporty) z bazy.
