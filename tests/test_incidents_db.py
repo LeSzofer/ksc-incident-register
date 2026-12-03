@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models import Incident, StatusTransition
 from app.services.deadlines import local_to_utc
 from app.services.incident_workflow import IncidentStatus, TransitionError, TransitionRequest
-from app.services.incidents import change_status, register_incident
+from app.services.incidents import change_status, classify, register_incident
 
 S = IncidentStatus
 
@@ -83,12 +83,8 @@ def test_data_bez_strefy_jest_odrzucana(db):
 def test_sciezka_glowna_zapisuje_historie_i_zamkniecie(db):
     incident = _register(db)
     change_status(db, incident, S.ANALIZA, TransitionRequest(), at=_t("2026-12-04 09:00"))
-    change_status(
-        db,
-        incident,
-        S.SKLASYFIKOWANY,
-        TransitionRequest(has_classification=True),
-        at=_t("2026-12-04 11:00"),
+    classify(
+        db, incident, is_serious=False, justification="Ocena testowa", at=_t("2026-12-04 11:00")
     )
     change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=_t("2026-12-04 11:30"))
     change_status(
@@ -115,12 +111,8 @@ def test_sciezka_glowna_zapisuje_historie_i_zamkniecie(db):
 def test_cofniecie_zapisuje_komentarz(db):
     incident = _register(db)
     change_status(db, incident, S.ANALIZA, TransitionRequest(), at=_t("2026-12-04 09:00"))
-    change_status(
-        db,
-        incident,
-        S.SKLASYFIKOWANY,
-        TransitionRequest(has_classification=True),
-        at=_t("2026-12-04 10:00"),
+    classify(
+        db, incident, is_serious=False, justification="Ocena testowa", at=_t("2026-12-04 10:00")
     )
     change_status(
         db,
@@ -152,3 +144,17 @@ def test_niedozwolone_przejscie_niczego_nie_zapisuje(db):
         change_status(db, incident, S.ZAMKNIETY, TransitionRequest(), at=_t("2026-12-04 09:00"))
     assert incident.status is S.ZAREJESTROWANY
     assert db.scalars(select(StatusTransition)).all() == []
+
+
+def test_klasyfikacja_tylko_przez_ocene(db):
+    # flaga w żądaniu nie wystarcza – liczy się zapisana ocena (classify)
+    incident = _register(db)
+    change_status(db, incident, S.ANALIZA, TransitionRequest(), at=_t("2026-12-04 09:00"))
+    with pytest.raises(TransitionError, match="oceny klasyfikacji"):
+        change_status(
+            db,
+            incident,
+            S.SKLASYFIKOWANY,
+            TransitionRequest(has_classification=True),
+            at=_t("2026-12-04 10:00"),
+        )
