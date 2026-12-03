@@ -1,27 +1,53 @@
-"""Rejestracja incydentu i zmiana jego statusu – zapis w bazie (moduł 3b).
+"""Incydent w bazie: rejestracja, klasyfikacja, zmiana statusu, przekazanie raportu (moduły 3b, 3c).
 
-Reguły przejść są w incident_workflow (czysta logika); tu tylko ich zastosowanie do danych.
+Reguły są w czystej logice (incident_workflow, report_rules, deadlines); tu tylko ich zastosowanie
+do danych. Funkcje robią `flush`, a zatwierdzenie transakcji (`commit`) należy do wywołującego.
 """
 
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Incident, IncidentCounter, StatusTransition
-from app.services.deadlines import WARSAW
+from app.models import (
+    ClassificationAssessment,
+    Entity,
+    Incident,
+    IncidentCounter,
+    Report,
+    StatusTransition,
+)
+from app.services.deadlines import WARSAW, EntityType, ReportType
 from app.services.incident_workflow import (
     IncidentStatus,
     TransitionKind,
     TransitionRequest,
     validate_transition,
 )
+from app.services.report_rules import ReportState, can_submit, transition_effects
+
+_NOTICES = (ReportType.EARLY_WARNING, ReportType.NOTIFICATION)
+_SINGLE_EXEMPT = (ReportType.INTERIM, ReportType.SUPPLEMENT)  # tych może być wiele
 
 
 def _utc(value: datetime, name: str) -> datetime:
     if value.tzinfo is None:
         raise ValueError(f"{name} podano bez strefy czasowej (użyj local_to_utc)")
     return value.astimezone(UTC)
+
+
+def _entity_type(session: Session) -> EntityType | None:
+    entity = session.get(Entity, 1)
+    return entity.entity_type if entity else None
+
+
+def _reports(session: Session, incident: Incident) -> list[Report]:
+    return list(session.scalars(select(Report).where(Report.incident_id == incident.id)))
+
+
+def _states(reports: list[Report]) -> list[ReportState]:
+    return [ReportState(r.report_type, r.submitted_at, r.not_applicable) for r in reports]
 
 
 def _next_number(session: Session, year: int) -> str:
@@ -75,16 +101,35 @@ def change_status(
     *,
     at: datetime,
 ) -> TransitionKind:
-    """Zmienia status po sprawdzeniu w maszynie stanów (TransitionError, gdy niedozwolone).
-
-    shortcut: skutki dla raportów (report_rules.transition_effects) – podłączane, gdy powstanie
-    tabela raportów (moduł 3c).
-    """
+    """Zmienia status po sprawdzeniu w maszynie stanów i stosuje skutki dla raportów (2b)."""
     moment = _utc(at, "Moment zmiany statusu")
     kind = validate_transition(incident.status, target, request)
+    reports = _reports(session, incident)
+    effects = transition_effects(
+        _entity_type(session),
+        incident.status,
+        target,
+        at=moment,
+        is_serious_after=incident.is_serious,
+        reports=_states(reports),
+    )
+
+    by_type = {r.report_type: r for r in reports if r.report_type not in _SINGLE_EXEMPT}
+    for report_type in effects.activate:
+        if report_type in by_type:
+            by_type[report_type].not_applicable = False
+        else:
+            session.add(Report(incident_id=incident.id, report_type=report_type))
+    for report_type in effects.mark_not_applicable:
+        if report_type in by_type:
+            by_type[report_type].not_applicable = True
+    if effects.supplement_required and not any(
+        r.report_type is ReportType.SUPPLEMENT and r.submitted_at is None for r in reports
+    ):
+        session.add(Report(incident_id=incident.id, report_type=ReportType.SUPPLEMENT))
 
     if target is IncidentStatus.ZAMKNIETY:
-        incident.closed_at = moment
+        incident.closed_at = effects.closed_at
         incident.lessons_learned = request.lessons_learned
     if target is IncidentStatus.ODRZUCONY:
         incident.rejection_reason = request.rejection_reason
@@ -101,3 +146,71 @@ def change_status(
     incident.status = target
     session.flush()
     return kind
+
+
+def classify(
+    session: Session,
+    incident: Incident,
+    *,
+    is_serious: bool,
+    justification: str,
+    at: datetime,
+    affected_users: int | None = None,
+    impact_duration_minutes: int | None = None,
+    geographic_scope: str | None = None,
+    sector_factors: str | None = None,
+) -> ClassificationAssessment:
+    """Zapisuje ocenę wg art. 11 ust. 4 UKSC i przechodzi ANALIZA → SKLASYFIKOWANY."""
+    if not justification or not justification.strip():
+        raise ValueError("Uzasadnienie klasyfikacji jest wymagane")
+    moment = _utc(at, "Moment klasyfikacji")
+    assessment = ClassificationAssessment(
+        incident_id=incident.id,
+        is_serious=is_serious,
+        justification=justification.strip(),
+        assessed_at=moment,
+        affected_users=affected_users,
+        impact_duration_minutes=impact_duration_minutes,
+        geographic_scope=geographic_scope,
+        sector_factors=sector_factors,
+    )
+    previous = incident.is_serious
+    incident.is_serious = is_serious
+    try:
+        change_status(
+            session,
+            incident,
+            IncidentStatus.SKLASYFIKOWANY,
+            TransitionRequest(has_classification=True),
+            at=moment,
+        )
+    except ValueError:
+        incident.is_serious = previous  # przejście odrzucone – ocena nie obowiązuje
+        raise
+    session.add(assessment)
+    session.flush()
+    return assessment
+
+
+def mark_submitted(
+    session: Session, report: Report, *, at: datetime, reference_number: str
+) -> None:
+    """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny)."""
+    if not reference_number or not reference_number.strip():
+        raise ValueError("Podaj numer referencyjny z systemu, którym przekazano raport")
+    moment = _utc(at, "Moment przekazania")
+    incident = session.get(Incident, report.incident_id)
+    reports = _reports(session, incident)
+    can_submit(
+        report.report_type,
+        incident.status,
+        entity_type=_entity_type(session),
+        is_serious=incident.is_serious,
+        reports=_states([r for r in reports if r.id != report.id] + [report]),
+    )
+    if report.report_type is ReportType.SUPPLEMENT:
+        notices = [r for r in reports if r.report_type in _NOTICES and r.submitted_at]
+        report.parent_report_id = max(notices, key=lambda r: r.submitted_at).id
+    report.submitted_at = moment
+    report.reference_number = reference_number.strip()
+    session.flush()

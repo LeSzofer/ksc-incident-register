@@ -120,7 +120,7 @@ def can_submit(
 
 
 def transition_effects(
-    entity_type: EntityType,
+    entity_type: EntityType | None,
     current: IncidentStatus,
     target: IncidentStatus,
     *,
@@ -159,6 +159,10 @@ def transition_effects(
     if target is IncidentStatus.SKLASYFIKOWANY:
         if not is_serious_after:
             return _drop_unsent()
+        if entity_type is None:
+            raise ValueError(
+                "Uzupełnij typ podmiotu w profilu – bez niego nie da się ustalić raportów"
+            )
         required = {d.report_type for d in initial_deadlines(entity_type, at)}
         already_active = {r.report_type for r in reports if r.submitted or not r.not_applicable}
         return TransitionEffects(activate=required - already_active)
