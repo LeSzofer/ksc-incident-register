@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # Połączenie z PostgreSQL. Te same zmienne czyta kontener bazy (docker-compose.yml),
     # więc hasło jest zdefiniowane w jednym miejscu.
-    postgres_host: str = "localhost"
+    postgres_host: str = "127.0.0.1"  # nie "localhost": na Windows ::1 (IPv6) zawiesza połączenie
     postgres_port: int = 5432
     postgres_db: str = "ksc"
     postgres_user: str = "ksc"

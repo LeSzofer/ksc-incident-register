@@ -78,7 +78,12 @@ ruff check . && ruff format --check .
 pytest
 ```
 
-Testy jednostkowe nie wymagają działającej bazy.
+Testy jednostkowe nie wymagają działającej bazy. Testy bazodanowe używają osobnej bazy `ksc_test` (lokalnie są pomijane, gdy jej nie ma). Utworzenie bazy testowej w kontenerze – jednorazowo:
+
+```bash
+docker compose up -d db
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" ksc_test'
+```
 
 ## Dane testowe
 

@@ -18,3 +18,9 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+# rejestracja modeli w Base.metadata (Alembic); import na końcu, bo modele dziedziczą z Base
+from app.models.entity import Entity  # noqa: E402
+
+__all__ = ["Base", "Entity"]
