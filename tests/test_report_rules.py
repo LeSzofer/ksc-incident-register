@@ -311,3 +311,17 @@ def test_podmiot_wazny_publiczny_zgloszenie_i_uzupelnienie_dozwolone():
         is_serious=True,
         reports=[_sent(R.NOTIFICATION)],
     )
+
+
+def test_klasyfikacja_jako_powazny_wymaga_typu_podmiotu():
+    with pytest.raises(ValueError, match="typ podmiotu"):
+        transition_effects(
+            None, S.ANALIZA, S.SKLASYFIKOWANY, at=AT, is_serious_after=True, reports=[]
+        )
+
+
+def test_bez_typu_podmiotu_inne_przejscia_dzialaja():
+    effects = transition_effects(
+        None, S.OBSLUGA, S.ZAMKNIETY, at=AT, is_serious_after=True, reports=[]
+    )
+    assert effects.closed_at == AT
