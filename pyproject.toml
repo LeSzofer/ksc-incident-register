@@ -15,6 +15,8 @@ dependencies = [
     "psycopg[binary]>=3.2,<4.0",
     # baza stref czasowych dla zoneinfo (silnik terminów) – niezależnie od systemu
     "tzdata>=2024.1",
+    # skróty haseł i PIN-ów (argon2id) – NFR-04
+    "argon2-cffi>=23.1,<26",
 ]
 
 [project.optional-dependencies]

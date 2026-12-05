@@ -11,6 +11,12 @@ anyio==4.16.0
     #   fastapi
     #   starlette
     #   watchfiles
+argon2-cffi==25.1.0
+    # via ksc-incident-register (pyproject.toml)
+argon2-cffi-bindings==26.2.0
+    # via argon2-cffi
+cffi==2.1.1
+    # via argon2-cffi-bindings
 click==8.5.1
     # via uvicorn
 fastapi==0.165.1
@@ -37,6 +43,8 @@ psycopg==3.3.9
     # via ksc-incident-register (pyproject.toml)
 psycopg-binary==3.3.9 ; implementation_name != 'pypy'
     # via psycopg
+pycparser==3.12 ; implementation_name != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via
     #   fastapi
