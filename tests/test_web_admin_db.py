@@ -3,8 +3,10 @@
 import pytest
 from sqlalchemy import select
 
+import app.services.auth
+import app.services.users
 from app.models import AuditLog, Role, User
-from tests.web import browser, csrf_of, login, make_user
+from tests.web import browser, csrf_of, login, make_user, shown_password
 
 
 @pytest.fixture
@@ -16,6 +18,10 @@ def admin_web(web, db):
 
 def _token(web) -> str:
     return csrf_of(web.get("/admin/uzytkownicy"))
+
+
+# znak „&” w HTML to „&amp;” – hasło musi działać tak, jak je widzi Administrator (błąd z CI)
+TRICKY_PASSWORD = "Abc<def>ghijklmno&"
 
 
 NEW = {
@@ -42,11 +48,14 @@ def test_panel_tylko_dla_administratora(web, db, role):
         assert web.get(path).status_code == 403
 
 
-def test_zalozenie_konta_i_haslo_pokazane_raz(web_app, admin_web, db):
+def test_zalozenie_konta_i_haslo_pokazane_raz(web_app, admin_web, db, monkeypatch):
+    monkeypatch.setattr(app.services.users, "generate_one_time_password", lambda: TRICKY_PASSWORD)
     data = NEW | {"csrf_token": _token(admin_web)}
     response = admin_web.post("/admin/uzytkownicy/nowy", data=data)
     assert response.status_code == 200
-    password = response.text.split("<code>")[1].split("</code>")[0]
+    assert "ghijklmno&amp;" in response.text  # w HTML zakodowane (ochrona przed XSS)
+    password = shown_password(response)
+    assert password == TRICKY_PASSWORD
     user = db.scalars(select(User).where(User.login == "enowak")).one()
     assert user.must_change_password
     assert password not in user.password_hash
@@ -77,12 +86,13 @@ def test_edycja_konta(admin_web, db):
     assert user.login == "pracownik"  # login się nie zmienia
 
 
-def test_reset_hasla(web_app, admin_web, db):
+def test_reset_hasla(web_app, admin_web, db, monkeypatch):
+    monkeypatch.setattr(app.services.auth, "generate_one_time_password", lambda: TRICKY_PASSWORD)
     user = make_user(db)
     response = admin_web.post(
         f"/admin/uzytkownicy/{user.id}/reset-hasla", data={"csrf_token": _token(admin_web)}
     )
-    password = response.text.split("<code>")[1].split("</code>")[0]
+    password = shown_password(response)
     assert user.must_change_password
     assert login(browser(web_app), "pracownik", password).headers["location"] == "/zmiana-hasla"
 

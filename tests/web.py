@@ -1,5 +1,6 @@
 """Pomocnicze funkcje testów stron (przeglądarka testowa, logowanie, konta). Dane fikcyjne."""
 
+import html
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
@@ -43,3 +44,8 @@ def login(web, user_login="pracownik", password=GOOD):
 
 def csrf_of(response) -> str:
     return response.text.split('data-csrf="')[1].split('"')[0]
+
+
+def shown_password(response) -> str:
+    """Hasło jednorazowe ze strony – odkodowane jak w przeglądarce (np. &amp; → &)."""
+    return html.unescape(response.text.split("<code>")[1].split("</code>")[0])
