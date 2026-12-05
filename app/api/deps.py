@@ -26,6 +26,11 @@ LOGIN_CSRF_COOKIE = "ksc_login_csrf"  # przed zalogowaniem nie ma sesji, więc t
 PASSWORD_CHANGE_PATHS = {"/zmiana-hasla", "/logout", "/sesja/przedluz"}
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
+templates.env.globals["ROLE_NAMES"] = {
+    Role.ADMIN: "Administrator",
+    Role.KIEROWNIK: "Kierownik",
+    Role.PRACOWNIK: "Pracownik",
+}
 
 
 class LoginRequired(Exception):  # noqa: N818 – to sygnał przekierowania, nie błąd

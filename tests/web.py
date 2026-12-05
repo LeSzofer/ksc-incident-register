@@ -1,0 +1,45 @@
+"""Pomocnicze funkcje testów stron (przeglądarka testowa, logowanie, konta). Dane fikcyjne."""
+
+from datetime import UTC, datetime
+
+from fastapi.testclient import TestClient
+
+from app.api.deps import LOGIN_CSRF_COOKIE
+from app.models import Role, User
+from app.services.auth import hash_password
+
+NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+GOOD = "Bardzo-dlugie-haslo-1"
+
+
+def make_user(db, login="pracownik", role=Role.PRACOWNIK, **extra) -> User:
+    user = User(
+        login=login,
+        password_hash=hash_password(GOOD),
+        role=role,
+        first_name="Jan",
+        last_name="Kowalski",
+        phone="+48 22 000 00 01",
+        email=f"{login}@energosiec.example",
+        **extra,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def browser(app) -> TestClient:
+    """Klient jak przeglądarka: HTTPS (ciasteczka Secure), HTML, bez śledzenia przekierowań."""
+    return TestClient(
+        app, base_url="https://testserver", follow_redirects=False, headers={"accept": "text/html"}
+    )
+
+
+def login(web, user_login="pracownik", password=GOOD):
+    web.get("/login")
+    data = {"login": user_login, "password": password, "csrf_token": web.cookies[LOGIN_CSRF_COOKIE]}
+    return web.post("/login", data=data)
+
+
+def csrf_of(response) -> str:
+    return response.text.split('data-csrf="')[1].split('"')[0]

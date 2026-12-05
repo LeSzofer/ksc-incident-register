@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
   <h1>KSC Incident Register</h1>
+  {% if user.role.value == "ADMIN" %}
+  <ul>
+    <li><a href="/admin/uzytkownicy">Konta użytkowników</a></li>
+    <li><a href="/admin/podmiot">Dane podmiotu</a></li>
+  </ul>
+  {% else %}
   <p>Zalogowano. Rejestr incydentów pojawi się w kolejnych etapach.</p>
+  {% endif %}
 {% endblock %}
