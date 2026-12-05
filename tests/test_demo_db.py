@@ -50,3 +50,21 @@ def test_tylko_do_pustej_bazy(db):
     load_demo(db, NOW)
     with pytest.raises(RuntimeError, match="nie jest pusta"):
         load_demo(db, NOW)
+
+
+def test_nie_laduje_gdy_sa_juz_uzytkownicy(db):
+    # np. po python -m app.admin – dane demo tylko do pustej bazy (kolizja loginu „admin”)
+    db.add(
+        User(
+            login="admin",
+            password_hash="!",
+            role="ADMIN",
+            first_name="A",
+            last_name="B",
+            phone="1",
+            email="a@b.example",
+        )
+    )
+    db.flush()
+    with pytest.raises(RuntimeError, match="nie jest pusta"):
+        load_demo(db, NOW)

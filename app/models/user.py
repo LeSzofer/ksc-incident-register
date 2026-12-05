@@ -8,7 +8,7 @@ Hasło i PIN – tylko jako skróty (argon2, moduł 4); jawnych wartości nie pr
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, func
+from sqlalchemy import DateTime, Enum, ForeignKey, String, false, func
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.models import Base
@@ -30,6 +30,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False, create_constraint=True))
     is_active: Mapped[bool] = mapped_column(default=True)
+    # konto od Administratora / po resecie – najpierw zmiana hasła (decyzja autora 05.12)
+    must_change_password: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     # art. 12 ust. 1 pkt 2–3 UKSC – dane służbowe
     first_name: Mapped[str] = mapped_column(String(100))

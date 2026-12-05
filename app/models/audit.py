@@ -2,13 +2,14 @@
 
 Zapis jest automatyczny: po każdym `flush` sesji każdy dodany, zmieniony i usunięty rekord
 (poza samym dziennikiem i licznikiem numerów) trafia do `audit_log` z różnicą wartości.
-Użytkownika ustawia warstwa żądań: `session.info["user_id"] = ...` (moduł 4).
+Użytkownika ustawia warstwa żądań: `session.info["user_id"] = ...`, a uzasadnienie operacji
+(np. odblokowania konta): `session.info["audit_comment"] = ...`.
 """
 
 from datetime import date, datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, ForeignKey, String, event, func, insert, inspect
+from sqlalchemy import DateTime, ForeignKey, String, Text, event, func, insert, inspect
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -28,6 +29,7 @@ class AuditLog(Base):
     table_name: Mapped[str] = mapped_column(String(50))
     record_id: Mapped[int | None]
     changes: Mapped[dict] = mapped_column(JSONB)  # {pole: [przed, po]}
+    comment: Mapped[str | None] = mapped_column(Text)  # np. powód odblokowania konta
 
 
 def _json(value):
@@ -70,6 +72,7 @@ def _write_audit_log(session: Session, _context) -> None:
             rows.append(
                 {
                     "user_id": session.info.get("user_id"),
+                    "comment": session.info.get("audit_comment"),
                     "action": action,
                     "table_name": table,
                     "record_id": getattr(obj, "id", None),

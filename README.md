@@ -69,6 +69,16 @@ Aplikacja jest dostępna pod adresem `http://localhost:8000`. Kontrola stanu:
 
 Porty aplikacji i bazy są wystawione wyłącznie na `127.0.0.1`. Migracje bazy (Alembic) uruchamiają się automatycznie przy starcie kontenera.
 
+Po pierwszym uruchomieniu – **jedno z dwóch**:
+
+```bash
+# czysta instalacja: pierwsze konto Administratora (hasło min. 15 znaków, w tym znak specjalny)
+docker compose exec app python -m app.admin
+
+# albo dane demonstracyjne (fikcyjna EnergoSieć Testowa) – tylko do pustej bazy
+docker compose exec app python -m app.demo
+```
+
 ### Testy i lint (bez Dockera)
 
 ```bash

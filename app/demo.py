@@ -36,7 +36,7 @@ def _user(login: str, role: Role, first: str, last: str, phone: str) -> User:
 
 def load_demo(session: Session, now: datetime) -> None:
     """Wypełnia pustą bazę danymi demonstracyjnymi (bez commit – robi to wywołujący)."""
-    if session.get(Entity, 1) is not None:
+    if session.get(Entity, 1) is not None or session.scalars(select(User)).first():
         raise RuntimeError("Baza nie jest pusta – dane demonstracyjne ładuje się tylko do czystej")
 
     session.add(
