@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set messages = {
+  "zapisano": "Zapisano.",
+  "pin": "PIN zresetowany – Kierownik ustawi nowy przy następnym logowaniu.",
+  "aktywne": "Konto aktywne.",
+  "nieaktywne": "Konto dezaktywowane – sesja użytkownika wygasła.",
+  "ostatni": "Nie można – musi zostać co najmniej jeden aktywny " ~ (ROLE_NAMES[edited.role] if edited else "") ~ ".",
+} %}
+{% block title %}{{ "Konto " ~ edited.login if edited else "Nowe konto" }} – KSC Incident Register{% endblock %}
+{% block content %}
+  <h1>{{ "Konto " ~ edited.login if edited else "Nowe konto" }}</h1>
+  <p><a href="/admin/uzytkownicy">Wróć do listy</a></p>
+  {% if info in messages %}<p role="status">{{ messages[info] }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  <form method="post" action="{{ '/admin/uzytkownicy/' ~ edited.id if edited else '/admin/uzytkownicy/nowy' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if not edited %}
+    <p><label>Login <input name="login" value="{{ form.login or '' }}" maxlength="100" required></label></p>
+    {% endif %}
+    {# domyślnie najmniejsze uprawnienia #}
+    <p><label>Rola
+      <select name="role">
+        {% for role, name in ROLE_NAMES.items() %}
+        <option value="{{ role.value }}" {{ "selected" if (form.role or "PRACOWNIK") == role }}>{{ name }}</option>
+        {% endfor %}
+      </select></label></p>
+    <p><label>Imię <input name="first_name" value="{{ form.first_name or '' }}" maxlength="100" required></label></p>
+    <p><label>Nazwisko <input name="last_name" value="{{ form.last_name or '' }}" maxlength="100" required></label></p>
+    <p><label>Telefon służbowy <input name="phone" value="{{ form.phone or '' }}" maxlength="30" required></label></p>
+    <p><label>E-mail służbowy <input type="email" name="email" value="{{ form.email or '' }}" maxlength="254" required></label></p>
+    {% if edited %}<p>Zmiana danych kontaktowych albo roli kasuje potwierdzenie Kierownika.</p>{% endif %}
+    <button type="submit">{{ "Zapisz" if edited else "Załóż konto" }}</button>
+  </form>
+
+  {% if edited %}
+  <h2>Działania</h2>
+  <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/reset-hasla">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Resetuj hasło</button> – nowe hasło jednorazowe, pokazane raz
+  </form>
+  {% if edited.role.value == "KIEROWNIK" %}
+  <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/reset-pinu">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Resetuj PIN</button> – Kierownik ustawi nowy przy logowaniu
+  </form>
+  {% endif %}
+  <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/aktywnosc">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="active" value="{{ 'false' if edited.is_active else 'true' }}">
+    <button type="submit">{{ "Dezaktywuj konto" if edited.is_active else "Aktywuj konto" }}</button>
+  </form>
+  {% endif %}
+{% endblock %}

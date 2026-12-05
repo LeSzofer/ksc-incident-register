@@ -24,8 +24,11 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.exc import OperationalError  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.api.deps import get_now  # noqa: E402
 from app.config import get_settings  # noqa: E402
+from app.db import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from tests.web import NOW, browser  # noqa: E402
 
 
 @pytest.fixture
@@ -65,3 +68,26 @@ def db(db_engine):
     session.close()
     transaction.rollback()
     connection.close()
+
+
+class _Clock:
+    now = NOW
+
+
+@pytest.fixture
+def clock():
+    """Czas aplikacji w testach stron – przesuwany ręcznie (clock.now = ...)."""
+    return _Clock()
+
+
+@pytest.fixture
+def web_app(app, db, clock):
+    """Aplikacja na bazie testowej i zegarze testowym."""
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_now] = lambda: clock.now
+    return app
+
+
+@pytest.fixture
+def web(web_app):
+    return browser(web_app)

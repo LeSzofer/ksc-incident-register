@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __doc__ as app_description
-from app.api import auth, health
+from app.api import admin, auth, health
 from app.api.deps import (
     LoginRequired,
     PasswordChangeRequired,
@@ -55,6 +55,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(admin.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

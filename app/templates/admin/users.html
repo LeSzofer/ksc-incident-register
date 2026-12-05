@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Konta użytkowników – KSC Incident Register{% endblock %}
+{% block content %}
+  <h1>Konta użytkowników</h1>
+  <p><a href="/admin/uzytkownicy/nowy">Nowe konto</a> · <a href="/">Strona główna</a></p>
+  <table>
+    <thead>
+      <tr><th>Login</th><th>Imię i nazwisko</th><th>Rola</th><th>Stan</th><th>Weryfikacja</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.login }}</td>
+        <td>{{ u.first_name }} {{ u.last_name }}</td>
+        <td>{{ ROLE_NAMES[u.role] }}</td>
+        <td>
+          {% if not u.is_active %}nieaktywne
+          {% elif u.locked_until and u.locked_until > now %}zablokowane
+          {% elif u.must_change_password %}czeka na zmianę hasła
+          {% else %}aktywne{% endif %}
+        </td>
+        <td>{{ "potwierdzone" if u.is_verified else "niepotwierdzone" }}</td>
+        <td><a href="/admin/uzytkownicy/{{ u.id }}">Edytuj</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
