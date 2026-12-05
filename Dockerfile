@@ -8,12 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Najpierw same zależności (lista z pyproject.toml) – warstwa cache'owana,
-# dopóki nie zmieni się pyproject.toml. Kod aplikacji uruchamiany jest z /app.
-COPY pyproject.toml ./
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > /tmp/requirements.txt \
-    && pip install -r /tmp/requirements.txt \
-    && rm /tmp/requirements.txt
+# Najpierw same zależności w zablokowanych wersjach (requirements.txt) – warstwa cache'owana,
+# dopóki nie zmieni się requirements.txt. Kod aplikacji uruchamiany jest z /app.
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
 
 COPY app ./app
 COPY alembic ./alembic
