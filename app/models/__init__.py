@@ -26,6 +26,7 @@ from app.models.audit import AuditLog  # noqa: E402
 from app.models.entity import Entity  # noqa: E402
 from app.models.incident import Incident, IncidentCounter, StatusTransition  # noqa: E402
 from app.models.report import ClassificationAssessment, Report  # noqa: E402
+from app.models.session import UserSession  # noqa: E402
 from app.models.user import Role, User  # noqa: E402
 
 __all__ = [
@@ -39,4 +40,5 @@ __all__ = [
     "Role",
     "StatusTransition",
     "User",
+    "UserSession",
 ]

@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     postgres_user: str = "ksc"
     postgres_password: SecretStr
 
+    # ciasteczko sesji tylko po HTTPS; przeglądarki traktują http://localhost jak bezpieczne,
+    # więc lokalnie też działa. false – tylko gdy aplikacja jest dostępna po zwykłym HTTP z sieci
+    session_cookie_secure: bool = True
+
     @property
     def database_url(self) -> URL:
         """URL połączenia budowany przez SQLAlchemy – znaki specjalne w haśle są escapowane."""

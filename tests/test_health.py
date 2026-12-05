@@ -38,7 +38,8 @@ def test_readiness_503_when_database_down(app, client):
     assert "connection refused" not in response.text
 
 
-def test_index_page_renders(client):
-    response = client.get("/")
+def test_login_page_renders(app, client):
+    app.dependency_overrides[get_db] = lambda: _OkSession()
+    response = client.get("/login")
     assert response.status_code == 200
-    assert "KSC Incident Register" in response.text
+    assert "Logowanie" in response.text
