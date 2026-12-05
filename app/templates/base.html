@@ -11,6 +11,7 @@
   <header>
     <span>{{ user.first_name }} {{ user.last_name }} ({{ ROLE_NAMES[user.role] }})</span>
     <a href="/zmiana-hasla">Zmień hasło</a>
+    {% if user.role.value == "KIEROWNIK" %}<a href="/kierownik/pin">Zmień PIN</a>{% endif %}
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit">Wyloguj</button>

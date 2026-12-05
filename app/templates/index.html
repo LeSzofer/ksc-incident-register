@@ -6,6 +6,10 @@
     <li><a href="/admin/uzytkownicy">Konta użytkowników</a></li>
     <li><a href="/admin/podmiot">Dane podmiotu</a></li>
   </ul>
+  {% elif user.role.value == "KIEROWNIK" %}
+  <ul>
+    <li><a href="/kierownik/uzytkownicy">Weryfikacja użytkowników i odblokowanie kont</a></li>
+  </ul>
   {% else %}
   <p>Zalogowano. Rejestr incydentów pojawi się w kolejnych etapach.</p>
   {% endif %}
