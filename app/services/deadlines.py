@@ -135,7 +135,7 @@ def initial_deadlines(entity_type: EntityType, detected_at: datetime) -> list[De
 
 # --- Porcja 1b: sprawozdania ------------------------------------------------------------------
 
-_END_OF_DAY = time(23, 59, 59)
+_END_OF_DAY = time.max  # 23:59:59.999999 – cała ostatnia sekunda dnia jest w terminie
 
 
 def add_months(start: date, months: int) -> date:
@@ -150,7 +150,7 @@ def add_months(start: date, months: int) -> date:
 
 
 def end_of_day(day: date) -> datetime:
-    """Ostatnia chwila dnia w czasie polskim (23:59:59), zwrócona w UTC.
+    """Ostatnia chwila dnia w czasie polskim (23:59:59.999999), zwrócona w UTC.
 
     Termin „kończy się z upływem dnia” (art. 112 KC), więc raport przekazany
     tego dnia o dowolnej godzinie jest w terminie.

@@ -52,12 +52,6 @@ def _changes(obj, only_modified: bool) -> dict:
     return changes
 
 
-@event.listens_for(Session, "before_flush")
-def _protect_audit_log(session: Session, _context, _instances) -> None:
-    if any(isinstance(o, AuditLog) for o in [*session.dirty, *session.deleted]):
-        raise PermissionError("Dziennik zmian jest tylko do dopisywania")
-
-
 @event.listens_for(Session, "after_flush")
 def _write_audit_log(session: Session, _context) -> None:
     rows = []

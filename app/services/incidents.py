@@ -31,6 +31,14 @@ from app.services.report_rules import CSIRT_NOTICES, ReportState, can_submit, tr
 _SINGLE_EXEMPT = (ReportType.INTERIM, ReportType.SUPPLEMENT)  # tych może być wiele
 
 
+def _not_before_detection(incident: Incident, moment: datetime, name: str) -> datetime:
+    """Moment zdarzenia w obsłudze nie może być wcześniejszy niż wykrycie (np. literówka w roku)."""
+    moment = to_utc(moment, name)
+    if moment < incident.detected_at:
+        raise ValueError(f"{name} nie może być wcześniejszy niż wykrycie incydentu")
+    return moment
+
+
 def _entity_type(session: Session) -> EntityType | None:
     entity = session.get(Entity, 1)
     return entity.entity_type if entity else None
@@ -100,7 +108,7 @@ def change_status(
     Fakty o incydencie (czy jest ocena klasyfikacji, czy coś poszło do CSIRT) bierzemy z bazy,
     a nie z `request` – wywołujący nie może ich „obejść”.
     """
-    moment = to_utc(at, "Moment zmiany statusu")
+    moment = _not_before_detection(incident, at, "Moment zmiany statusu")
     reports = _reports(session, incident)
     request = replace(
         request,
@@ -168,7 +176,7 @@ def classify(
     """Zapisuje ocenę wg art. 11 ust. 4 UKSC i przechodzi ANALIZA → SKLASYFIKOWANY."""
     if not justification or not justification.strip():
         raise ValueError("Uzasadnienie klasyfikacji jest wymagane")
-    moment = to_utc(at, "Moment klasyfikacji")
+    moment = _not_before_detection(incident, at, "Moment klasyfikacji")
     assessment = ClassificationAssessment(
         incident_id=incident.id,
         is_serious=is_serious,
@@ -203,13 +211,14 @@ def mark_submitted(
     """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny)."""
     if not reference_number or not reference_number.strip():
         raise ValueError("Podaj numer referencyjny z systemu, którym przekazano raport")
-    moment = to_utc(at, "Moment przekazania")
     incident = session.get(Incident, report.incident_id)
+    moment = _not_before_detection(incident, at, "Moment przekazania")
+    entity_type = _entity_type(session)
     reports = _reports(session, incident)
     can_submit(
         report.report_type,
         incident.status,
-        entity_type=_entity_type(session),
+        entity_type=entity_type,
         is_serious=incident.is_serious,
         # pozostałe okresowe / uzupełnienia nie blokują tego raportu – może ich być wiele
         reports=_states(
@@ -222,4 +231,13 @@ def mark_submitted(
         report.parent_report_id = max(notices, key=lambda r: r.submitted_at).id
     report.submitted_at = moment
     report.reference_number = reference_number.strip()
+    # po zgłoszeniu biegnie miesiąc na sprawozdanie końcowe (art. 11 ust. 1 pkt 4c) – poza art. 12c
+    # shortcut: sprawozdanie z postępu (art. 12b ust. 1) doda pulpit terminów (moduł 7), gdy termin
+    # końcowego minie przed zakończeniem obsługi
+    if (
+        report.report_type is ReportType.NOTIFICATION
+        and entity_type is not EntityType.WAZNY_PUBLICZNY
+        and not any(r.report_type is ReportType.FINAL for r in reports)
+    ):
+        session.add(Report(incident_id=incident.id, report_type=ReportType.FINAL))
     session.flush()

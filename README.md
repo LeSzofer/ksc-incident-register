@@ -73,7 +73,8 @@ Porty aplikacji i bazy są wystawione wyłącznie na `127.0.0.1`. Migracje bazy 
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip
+.venv/bin/pip install -r requirements-dev.txt   # Windows: .venv\Scripts\pip
+.venv/bin/pip install -e . --no-deps
 ruff check . && ruff format --check .
 pytest
 ```

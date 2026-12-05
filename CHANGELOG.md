@@ -37,3 +37,11 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Brakujące pliki konfiguracji i położenie `alembic.ini` w katalogu głównym.
 - Połączenie z bazą przez `127.0.0.1` zamiast `localhost` (na Windows zawieszało się na IPv6).
 - Kolejne sprawozdanie okresowe nie jest już blokowane po przekazaniu wcześniejszego; zmiana statusu bierze fakty (ocena klasyfikacji, przekazane raporty) z bazy.
+- Po przekazaniu zgłoszenia powstaje raport „sprawozdanie końcowe” (art. 11 ust. 1 pkt 4c; nie dla podmiotu ważnego publicznego – art. 12c).
+- Konta użytkowników są dezaktywowane zamiast usuwane (dziennik zmian zachowuje autorów).
+- Daty w obsłudze incydentu nie mogą być wcześniejsze niż wykrycie; cała ostatnia sekunda dnia terminu miesięcznego jest w terminie.
+- Za długi tekst i sektor spoza właściwego załącznika dają czytelny błąd zamiast awarii bazy; ograniczenie bazy: załącznik 1 albo 2.
+- Limit czasu połączenia z bazą (5 s).
+
+### Build
+- Zależności w zablokowanych wersjach: `requirements.txt` (aplikacja, Docker) i `requirements-dev.txt` (testy, CI).

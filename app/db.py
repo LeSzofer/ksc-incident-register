@@ -15,8 +15,10 @@ from app.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
-    # pool_pre_ping – wykrywa zerwane połączenia (np. po restarcie kontenera bazy)
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    # pool_pre_ping – wykrywa zerwane połączenia; connect_timeout – nie wisi, gdy baza milczy
+    return create_engine(
+        get_settings().database_url, pool_pre_ping=True, connect_args={"connect_timeout": 5}
+    )
 
 
 @lru_cache

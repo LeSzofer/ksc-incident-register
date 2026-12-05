@@ -30,7 +30,10 @@ class SizeCategory(StrEnum):
 class Entity(Base):
     __tablename__ = "entity"
     # jeden podmiot na instalację (aplikacja uniwersalna: jedna instalacja = jeden podmiot)
-    __table_args__ = (CheckConstraint("id = 1", name="single_row"),)
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("annex IN (1, 2)", name="annex_1_or_2"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, default=1)
 

@@ -34,8 +34,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Instalacja zależności
-        run: pip install -e ".[dev]"
+      - name: Instalacja zależności (zablokowane wersje)
+        run: |
+          pip install -r requirements-dev.txt
+          pip install -e . --no-deps
       - name: Lint (ruff)
         run: |
           ruff check .

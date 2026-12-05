@@ -106,7 +106,7 @@ def test_s1_ddos_na_serwer_pocztowy():
         handling_closed_at=effects.closed_at,
     )
     assert final.report_type is R.FINAL
-    assert final.due_at == _t("2026-12-06 23:59:59")
+    assert final.due_at == _t("2026-12-06 23:59:59.999999")
 
 
 def test_s2_ransomware_u_dostawcy_oprogramowania():
@@ -191,7 +191,7 @@ def test_s3_rekonesans_atak_na_plc_zastepstwo_i_dluga_obsluga():
         )
     }
     assert after == {
-        R.PROGRESS: _t("2026-12-13 23:59:59"),
-        R.FINAL: _t("2027-01-20 23:59:59"),
+        R.PROGRESS: _t("2026-12-13 23:59:59.999999"),
+        R.FINAL: _t("2027-01-20 23:59:59.999999"),
     }
     assert after[R.PROGRESS].astimezone(WARSAW).date().isoformat() == "2026-12-13"

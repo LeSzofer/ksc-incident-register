@@ -146,25 +146,25 @@ def test_add_months_wg_art_112_kc(start, expected):
 
 
 def test_termin_miesieczny_konczy_sie_z_uplywem_dnia():
-    assert end_of_day(date(2027, 2, 17)) == _warsaw("2027-02-17 23:59:59")
+    assert end_of_day(date(2027, 2, 17)) == _warsaw("2027-02-17 23:59:59.999999")
 
 
 def test_dzien_zgloszenia_liczony_w_czasie_polskim():
     # 16.01.2027 23:30 UTC to już 17.01.2027 00:30 w Polsce → termin 17.02.2027
     submitted = datetime(2027, 1, 16, 23, 30, tzinfo=UTC)
     reports = _after(EntityType.KLUCZOWY, submitted, as_of=submitted)
-    assert reports[ReportType.FINAL] == _warsaw("2027-02-17 23:59:59")
+    assert reports[ReportType.FINAL] == _warsaw("2027-02-17 23:59:59.999999")
 
 
 def test_termin_miesieczny_przez_zmiane_czasu():
     reports = _after(EntityType.KLUCZOWY, _warsaw("2027-03-10 12:00"), as_of=None)
-    assert reports[ReportType.FINAL] == _warsaw("2027-04-10 23:59:59")  # już czas letni
+    assert reports[ReportType.FINAL] == _warsaw("2027-04-10 23:59:59.999999")  # już czas letni
 
 
 def test_sobota_nie_przesuwa_terminu():
     # art. 115 KC nie stosujemy (decyzja autora): 13.03.2027 to sobota
     reports = _after(EntityType.KLUCZOWY, _warsaw("2027-02-13 09:00"), as_of=None)
-    assert reports[ReportType.FINAL] == _warsaw("2027-03-13 23:59:59")
+    assert reports[ReportType.FINAL] == _warsaw("2027-03-13 23:59:59.999999")
 
 
 # --- TC7: obsługa trwa dłużej niż miesiąc (art. 12b) ------------------------------------------
@@ -183,18 +183,18 @@ def test_tc7a_obsluga_zakonczona_przed_terminem_tylko_sprawozdanie_koncowe():
     reports = _after(
         EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=None, closed=_warsaw("2026-12-20 15:00")
     )
-    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59")}
+    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59.999999")}
 
 
 def test_tc7b_obsluga_trwa_przed_terminem_oczekiwane_sprawozdanie_koncowe():
     reports = _after(EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=_warsaw("2026-12-20 15:00"))
-    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59")}
+    assert reports == {ReportType.FINAL: _warsaw("2027-01-04 23:59:59.999999")}
 
 
 def test_tc7c_obsluga_trwa_po_terminie_sprawozdanie_z_postepu():
     reports = _after(EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=_warsaw("2027-01-10 08:00"))
     # końcowe nieznane, dopóki obsługa się nie zakończy
-    assert reports == {ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59")}
+    assert reports == {ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59.999999")}
 
 
 def test_tc7d_obsluga_zakonczona_po_terminie_postep_i_koncowe_miesiac_od_zakonczenia():
@@ -202,8 +202,8 @@ def test_tc7d_obsluga_zakonczona_po_terminie_postep_i_koncowe_miesiac_od_zakoncz
         EntityType.KLUCZOWY, _warsaw(ZGLOSZENIE), as_of=None, closed=_warsaw("2027-01-15 16:00")
     )
     assert reports == {
-        ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59"),  # art. 12b ust. 1
-        ReportType.FINAL: _warsaw("2027-02-15 23:59:59"),  # art. 12b ust. 2
+        ReportType.PROGRESS: _warsaw("2027-01-04 23:59:59.999999"),  # art. 12b ust. 1
+        ReportType.FINAL: _warsaw("2027-02-15 23:59:59.999999"),  # art. 12b ust. 2
     }
 
 
@@ -343,3 +343,11 @@ def test_kazdy_termin_zna_poczatek_okresu():
 def test_stan_terminu_odrzuca_daty_bez_strefy():
     with pytest.raises(ValueError, match="strefy czasowej"):
         deadline_status(_early_warning(), as_of=datetime(2026, 12, 4, 20, 0))
+
+
+def test_ulamek_sekundy_ostatniego_dnia_jest_w_terminie():
+    (final,) = reports_after_notification(
+        EntityType.KLUCZOWY, notification_submitted_at=_warsaw("2026-12-04 10:00")
+    )
+    sent = _warsaw("2027-01-04 23:59:59") + timedelta(milliseconds=400)
+    assert deadline_status(final, as_of=sent, submitted_at=sent) is DeadlineStatus.PRZEKAZANY
