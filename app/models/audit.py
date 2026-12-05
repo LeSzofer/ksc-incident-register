@@ -1,7 +1,8 @@
 """Dziennik zmian – kto, kiedy, co (art. 10 ust. 4 i 6 UKSC, FR-10; moduł 3d).
 
 Zapis jest automatyczny: po każdym `flush` sesji każdy dodany, zmieniony i usunięty rekord
-(poza samym dziennikiem i licznikiem numerów) trafia do `audit_log` z różnicą wartości.
+(poza samym dziennikiem, licznikiem numerów i odświeżaniem sesji logowania) trafia do
+`audit_log` z różnicą wartości.
 Użytkownika ustawia warstwa żądań: `session.info["user_id"] = ...`, a uzasadnienie operacji
 (np. odblokowania konta): `session.info["audit_comment"] = ...`.
 """
@@ -15,8 +16,10 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.models import Base
 
-_MASKED = {"password_hash", "pin_hash"}  # w dzienniku tylko informacja, że się zmieniło
+_MASKED = {"password_hash", "pin_hash", "token_hash", "csrf_token"}  # tylko „***”
 _NOT_TRACKED = {"audit_log", "incident_counter"}
+# logowanie i wylogowanie tak, ale nie każde odświeżenie czasu działania sesji
+_NO_UPDATES = {"user_session"}
 
 
 class AuditLog(Base):
@@ -64,7 +67,7 @@ def _write_audit_log(session: Session, _context) -> None:
     ):
         for obj in objects:
             table = obj.__table__.name
-            if table in _NOT_TRACKED:
+            if table in _NOT_TRACKED or (action == "UPDATE" and table in _NO_UPDATES):
                 continue
             changes = _changes(obj, only_modified)
             if action == "UPDATE" and not changes:

@@ -82,6 +82,8 @@ python-dotenv==1.2.4
     # via
     #   pydantic-settings
     #   uvicorn
+python-multipart==0.0.34
+    # via ksc-incident-register (pyproject.toml)
 pyyaml==6.0.4
     # via uvicorn
 ruff==0.17.6
