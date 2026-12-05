@@ -8,10 +8,10 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __doc__ as app_description
-from app.api import admin, auth, health
+from app.api import admin, auth, health, manager
 from app.api.deps import (
     LoginRequired,
-    PasswordChangeRequired,
+    SetupRequired,
     current_session,
     current_user,
     render,
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(admin.router)
+    app.include_router(manager.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -68,9 +69,9 @@ def create_app() -> FastAPI:
     def _login_required(request: Request, exc: LoginRequired) -> Response:
         return _go_to(request, "/login?wygasla=1" if exc.expired else "/login")
 
-    @app.exception_handler(PasswordChangeRequired)
-    def _password_change_required(request: Request, _exc: PasswordChangeRequired) -> Response:
-        return _go_to(request, "/zmiana-hasla")
+    @app.exception_handler(SetupRequired)
+    def _setup_required(request: Request, exc: SetupRequired) -> Response:
+        return _go_to(request, exc.url)
 
     @app.get("/", include_in_schema=False)
     def index(

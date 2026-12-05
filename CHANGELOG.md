@@ -29,6 +29,13 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - automatyczny dziennik zmian (kto, kiedy, co; tylko do dopisywania, skróty haseł maskowane – art. 10 ust. 4 i 6 UKSC).
 - Dane demonstracyjne: `python -m app.demo` (fikcyjna EnergoSieć Testowa, 3 incydenty).
 - Testy bazodanowe na PostgreSQL także w CI.
+- Logowanie i role (moduł 4):
+  - hasła min. 15 znaków ze znakiem specjalnym, tylko skrót argon2id; blokada po 5 nieudanych próbach na 30 min, wcześniej odblokowuje Kierownik z powodem w dzienniku,
+  - pierwsze konto Administratora poleceniem `python -m app.admin`,
+  - sesja w bazie (jedna na osobę), okno „Czy nadal pracujesz?” po 30 min bezczynności i wylogowanie po kolejnych 5 min, wymuszona zmiana hasła,
+  - ochrona formularzy przed CSRF, nagłówki bezpieczeństwa (CSP, X-Frame-Options, nosniff, Referrer-Policy, no-store),
+  - panel Administratora: konta (hasło jednorazowe pokazane raz, rola, dezaktywacja, reset hasła i PIN-u), min. 1 aktywny Administrator i Kierownik, podstawowe dane podmiotu,
+  - PIN Kierownika (6 cyfr, bez prostych wzorców, blokada po 5 błędach do resetu) i weryfikacja danych Kierowników i Pracowników PIN-em (FR-17).
 
 ### Changed
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).

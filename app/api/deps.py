@@ -24,6 +24,7 @@ from app.services.sessions import CONFIRM_TIME, IDLE_TIME, active_session
 SESSION_COOKIE = "ksc_session"
 LOGIN_CSRF_COOKIE = "ksc_login_csrf"  # przed zalogowaniem nie ma sesji, więc token w ciasteczku
 PASSWORD_CHANGE_PATHS = {"/zmiana-hasla", "/logout", "/sesja/przedluz"}
+PIN_SETUP_PATH = "/kierownik/pin"
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 templates.env.globals["ROLE_NAMES"] = {
@@ -33,13 +34,24 @@ templates.env.globals["ROLE_NAMES"] = {
 }
 
 
+def _local_time(value: datetime | None) -> str:
+    """Czas w strefie aplikacji (Europe/Warsaw), np. 05.12.2026 10:15."""
+    return value.astimezone(get_settings().tz).strftime("%d.%m.%Y %H:%M") if value else ""
+
+
+templates.env.filters["local"] = _local_time
+
+
 class LoginRequired(Exception):  # noqa: N818 – to sygnał przekierowania, nie błąd
     def __init__(self, expired: bool) -> None:
         self.expired = expired
 
 
-class PasswordChangeRequired(Exception):  # noqa: N818
-    pass
+class SetupRequired(Exception):  # noqa: N818
+    """Najpierw zmiana hasła albo ustawienie PIN-u – przekierowanie na `url`."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
 
 
 def get_now() -> datetime:
@@ -64,9 +76,13 @@ def current_session(
 def current_user(
     request: Request, session: Annotated[UserSession, Depends(current_session)]
 ) -> User:
-    if session.user.must_change_password and request.url.path not in PASSWORD_CHANGE_PATHS:
-        raise PasswordChangeRequired
-    return session.user
+    user, path = session.user, request.url.path
+    if user.must_change_password and path not in PASSWORD_CHANGE_PATHS:
+        raise SetupRequired("/zmiana-hasla")
+    needs_pin = user.role is Role.KIEROWNIK and user.pin_hash is None  # FR-17: PIN na starcie
+    if needs_pin and path not in PASSWORD_CHANGE_PATHS | {PIN_SETUP_PATH}:
+        raise SetupRequired(PIN_SETUP_PATH)
+    return user
 
 
 def require_role(*roles: Role):

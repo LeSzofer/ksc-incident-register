@@ -36,7 +36,7 @@ def test_nowe_konto_domyslnie_pracownik(admin_web):
 
 @pytest.mark.parametrize("role", [Role.PRACOWNIK, Role.KIEROWNIK])
 def test_panel_tylko_dla_administratora(web, db, role):
-    make_user(db, "inny", role)
+    make_user(db, "inny", role, pin_hash="ustawiony" if role is Role.KIEROWNIK else None)
     login(web, "inny")
     for path in ("/admin/uzytkownicy", "/admin/uzytkownicy/nowy", "/admin/podmiot"):
         assert web.get(path).status_code == 403
