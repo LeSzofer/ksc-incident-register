@@ -21,6 +21,7 @@ class Base(DeclarativeBase):
 
 
 # rejestracja modeli w Base.metadata (Alembic); import na końcu, bo modele dziedziczą z Base
+from app.models import guards  # noqa: E402, F401 – reguły przed zapisem (rejestracja)
 from app.models.audit import AuditLog  # noqa: E402
 from app.models.entity import Entity  # noqa: E402
 from app.models.incident import Incident, IncidentCounter, StatusTransition  # noqa: E402
