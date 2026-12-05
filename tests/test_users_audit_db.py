@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.models import AuditLog, Role, User
-from app.services.deadlines import local_to_utc
+from app.models import AuditLog, Report, Role, User
+from app.services.deadlines import ReportType, local_to_utc
 from app.services.incident_workflow import IncidentStatus, TransitionRequest
 from app.services.incidents import change_status, register_incident
 
@@ -110,13 +110,33 @@ def test_bez_zmian_nie_ma_wpisu(db):
     assert [log.action for log in _logs(db, "app_user")] == ["INSERT"]
 
 
-def test_usuniecie_trafia_do_dziennika(db):
+def test_konta_nie_mozna_usunac(db):
+    # wpisy dziennika muszą wskazywać autora – konto się dezaktywuje
     user = _user()
     db.add(user)
     db.flush()
     db.delete(user)
+    with pytest.raises(PermissionError, match="dezaktywuj"):
+        db.flush()
+
+
+def test_usuniecie_rekordu_trafia_do_dziennika(db):
+    incident = register_incident(
+        db, title="X", detected_at=local_to_utc(datetime(2026, 12, 4, 8, 0))
+    )
+    report = Report(incident_id=incident.id, report_type=ReportType.SUPPLEMENT)
+    db.add(report)
     db.flush()
-    assert [log.action for log in _logs(db, "app_user")] == ["INSERT", "DELETE"]
+    db.delete(report)
+    db.flush()
+    assert [log.action for log in _logs(db, "report")] == ["INSERT", "DELETE"]
+
+
+def test_za_dlugi_tekst_daje_czytelny_blad(db):
+    with pytest.raises(ValueError, match="„title”: maksymalnie 300 znaków"):
+        register_incident(
+            db, title="T" * 301, detected_at=local_to_utc(datetime(2026, 12, 4, 8, 0))
+        )
 
 
 def test_wpisu_w_dzienniku_nie_mozna_zmienic(db):

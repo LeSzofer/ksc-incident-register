@@ -267,3 +267,34 @@ def test_kolejne_sprawozdanie_okresowe_po_przekazaniu_pierwszego(db):
     mark_submitted(db, first, at=_t("2026-12-10 10:00"), reference_number="O1")
     mark_submitted(db, second, at=_t("2026-12-20 10:00"), reference_number="O2")
     assert second.submitted_at == _t("2026-12-20 10:00")
+
+
+def test_po_zgloszeniu_powstaje_sprawozdanie_koncowe(db):
+    _profile(db)
+    incident = _serious(db)
+    notification = _reports(db, incident)[R.NOTIFICATION]
+    mark_submitted(db, notification, at=_t("2026-12-05 10:00"), reference_number="Z1")
+    final = _reports(db, incident)[R.FINAL]
+    assert final.submitted_at is None
+    mark_submitted(db, final, at=_t("2026-12-20 10:00"), reference_number="K1")
+
+
+def test_podmiot_wazny_publiczny_bez_sprawozdania_koncowego(db):
+    _profile(db, EntityType.WAZNY_PUBLICZNY)
+    incident = _serious(db)
+    notification = _reports(db, incident)[R.NOTIFICATION]
+    mark_submitted(db, notification, at=_t("2026-12-05 10:00"), reference_number="Z1")
+    assert R.FINAL not in _reports(db, incident)
+
+
+@pytest.mark.parametrize("moment", ["2020-01-01 10:00", "2026-12-04 08:14"])
+def test_daty_sprzed_wykrycia_sa_odrzucane(db, moment):
+    # wykrycie 04.12.2026 08:15 – np. literówka w roku
+    _profile(db)
+    incident = _serious(db)
+    with pytest.raises(ValueError, match="wcześniejszy niż wykrycie"):
+        mark_submitted(
+            db, _reports(db, incident)[R.EARLY_WARNING], at=_t(moment), reference_number="A1"
+        )
+    with pytest.raises(ValueError, match="wcześniejszy niż wykrycie"):
+        change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=_t(moment))

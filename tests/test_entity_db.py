@@ -77,3 +77,25 @@ def test_baza_odrzuca_nieznany_typ_podmiotu(db):
 def test_bledny_nip_zatrzymany_przed_zapisem():
     with pytest.raises(IdentifierError):
         _admin_part(nip="1234563219")
+
+
+def test_sektor_musi_pochodzic_z_wlasciwego_zalacznika(db):
+    db.add(_admin_part(annex=1, sector="Usługi pocztowe"))  # sektor z załącznika nr 2
+    with pytest.raises(ValueError, match="załączniku nr 1"):
+        db.flush()
+
+
+def test_podsektor_musi_nalezec_do_sektora(db):
+    db.add(_admin_part(annex=1, sector="Transport", subsector="Gaz"))
+    with pytest.raises(ValueError, match="nie należy"):
+        db.flush()
+
+
+def test_baza_odrzuca_zalacznik_inny_niz_1_i_2(db):
+    with pytest.raises(IntegrityError, match="ck_entity_annex_1_or_2"):
+        db.execute(
+            text(
+                "INSERT INTO entity (id, name, address, nip, annex, is_critical_entity) "
+                "VALUES (1, 'X', 'Y', '1234563218', 3, false)"
+            )
+        )
