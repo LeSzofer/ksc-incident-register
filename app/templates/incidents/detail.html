@@ -13,6 +13,7 @@
     "status": "Status zmieniony.",
     "klasyfikacja": "Ocena klasyfikacji zapisana.",
     "przekazany": "Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.",
+    "zapisano": "Zmiany zapisane.",
   } %}
   {% if info in infos %}<p role="status">{{ infos[info] }}</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -24,6 +25,9 @@
   </nav>
 
   {% if tab == "podstawowe" %}
+  {% if incident.status.value not in ("ZAMKNIETY", "ODRZUCONY") %}
+  <p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/edycja">Edytuj dane</a></p>
+  {% endif %}
   <dl class="facts">
     <dt>Wykryto</dt><dd>{{ incident.detected_at | local }}</dd>
     <dt>Wystąpienie</dt><dd>{{ incident.occurred_at | local or "nieznane" }}</dd>

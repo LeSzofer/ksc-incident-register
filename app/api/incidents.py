@@ -29,7 +29,15 @@ from app.models import (
 )
 from app.services.deadlines import local_to_utc
 from app.services.incident_workflow import IncidentStatus, TransitionRequest, allowed_transitions
-from app.services.incidents import change_status, classify, mark_submitted, register_incident
+from app.services.incidents import (
+    EDITABLE_STATUSES,
+    can_change_owner,
+    change_status,
+    classify,
+    mark_submitted,
+    register_incident,
+    update_incident,
+)
 from app.services.register import report_deadlines, state_of
 from app.services.report_rules import CSIRT_NOTICES
 
@@ -337,3 +345,103 @@ def submitted_submit(
         )
     db.commit()
     return _back(incident, "raporty", "przekazany")
+
+
+# --- edycja danych podstawowych (decyzje autora 16–18) --------------------------------------------
+
+
+def _local_value(moment: datetime | None) -> str:
+    return moment.astimezone(get_settings().tz).strftime("%Y-%m-%dT%H:%M") if moment else ""
+
+
+def _edit_page(request, db, session, now, incident, *, form, status_code=200, error=None):
+    owners = db.scalars(
+        select(User)
+        .where(User.is_active.is_(True), User.role.in_([Role.KIEROWNIK, Role.PRACOWNIK]))
+        .order_by(User.last_name, User.first_name)
+    ).all()
+    return render(
+        request,
+        "incidents/edit.html",
+        session,
+        status_code=status_code,
+        incident=incident,
+        form=form,
+        owners=owners,
+        owner_editable=can_change_owner(session.user, incident),
+        max_time=_now_input(now),
+        error=error,
+    )
+
+
+def _editable(incident: Incident) -> Incident:
+    if incident.status not in EDITABLE_STATUSES:
+        detail = "Incydent zamknięty albo odrzucony – dane są tylko do odczytu"
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    return incident
+
+
+@router.get("/{incident_id}/edycja")
+def edit_page(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
+    incident = _editable(_incident(db, incident_id))
+    form = {
+        "title": incident.title,
+        "description": incident.description,
+        "detected_at": _local_value(incident.detected_at),
+        "occurred_at": _local_value(incident.occurred_at),
+        "owner_id": incident.owner_id,
+    }
+    return _edit_page(request, db, session, now, incident, form=form)
+
+
+@router.post("/{incident_id}/edycja", dependencies=[Depends(check_csrf)])
+def edit_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    title: Annotated[str, Form()],
+    detected_at: Annotated[str, Form()],
+    description: Annotated[str, Form()] = "",
+    occurred_at: Annotated[str, Form()] = "",
+    owner_id: Annotated[str, Form()] = "",
+    reason: Annotated[str, Form()] = "",
+):
+    incident = _editable(_incident(db, incident_id))
+    form = {"title": title, "description": description, "detected_at": detected_at}
+    form |= {"occurred_at": occurred_at, "reason": reason}
+    try:
+        if owner_id and not owner_id.isdigit():
+            raise ValueError("Nieprawidłowy opiekun")
+        form["owner_id"] = int(owner_id) if owner_id else incident.owner_id
+        detected = _local_input(detected_at, "Moment wykrycia")
+        if detected is None:
+            raise ValueError("Podaj moment wykrycia")
+        update_incident(
+            db,
+            incident,
+            by=session.user,
+            now=now,
+            title=title,
+            description=description,
+            detected_at=detected,
+            occurred_at=_local_input(occurred_at, "Moment wystąpienia"),
+            owner_id=form["owner_id"],
+            reason=reason,
+        )
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _edit_page(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            form=form,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+        )
+    db.commit()
+    return _back(incident, "podstawowe", "zapisano")

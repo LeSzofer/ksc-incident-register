@@ -17,6 +17,7 @@ from app.models import (
     Incident,
     IncidentCounter,
     Report,
+    Role,
     StatusTransition,
     User,
 )
@@ -257,3 +258,76 @@ def mark_submitted(
     ):
         session.add(Report(incident_id=incident.id, report_type=ReportType.FINAL))
     session.flush()
+
+
+EDITABLE_STATUSES = {
+    IncidentStatus.ZAREJESTROWANY,
+    IncidentStatus.ANALIZA,
+    IncidentStatus.SKLASYFIKOWANY,
+    IncidentStatus.OBSLUGA,
+}
+
+
+def can_change_owner(user: User, incident: Incident) -> bool:
+    """Decyzja autora (5e, nr 17): opiekuna zmienia Kierownik albo obecny opiekun."""
+    return user.role is Role.KIEROWNIK or user.id == incident.owner_id
+
+
+def update_incident(
+    session: Session,
+    incident: Incident,
+    *,
+    by: User,
+    now: datetime,
+    title: str,
+    description: str,
+    detected_at: datetime,
+    occurred_at: datetime | None,
+    owner_id: int | None,
+    reason: str = "",
+) -> None:
+    """Edycja danych podstawowych (decyzje autora 16–18, DECYZJE-MODUL5.md).
+
+    - zamknięty / odrzucony – tylko do odczytu,
+    - moment wykrycia: wymagany powód (do dziennika zmian), tylko dopóki nic nie poszło do CSIRT,
+      nie w przyszłości i nie później niż pierwsza zmiana statusu,
+    - opiekun: zmienia Kierownik albo obecny opiekun; tylko aktywny Kierownik / Pracownik.
+    """
+    if incident.status not in EDITABLE_STATUSES:
+        raise ValueError("Incydent zamknięty albo odrzucony – dane są tylko do odczytu")
+    if not title or not title.strip():
+        raise ValueError("Tytuł incydentu jest wymagany")
+    detected = to_utc(detected_at, "Moment wykrycia")
+    occurred = to_utc(occurred_at, "Moment wystąpienia") if occurred_at else None
+
+    if detected != incident.detected_at:
+        if not reason.strip():
+            raise ValueError("Zmiana momentu wykrycia wymaga powodu (trafi do dziennika zmian)")
+        reports = _reports(session, incident)
+        if any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports):
+            raise ValueError(
+                "Raport poszedł już do CSIRT – momentu wykrycia nie można zmienić "
+                "(opisz korektę w uzupełnieniu, art. 12 ust. 5 UKSC)"
+            )
+        if detected > to_utc(now, "Moment „teraz”"):
+            raise ValueError("Moment wykrycia nie może być w przyszłości")
+        first_change = min((t.at for t in incident.transitions), default=None)
+        if first_change is not None and detected > first_change:
+            raise ValueError("Moment wykrycia nie może być późniejszy niż pierwsza zmiana statusu")
+    if occurred and occurred > detected:
+        raise ValueError("Moment wystąpienia nie może być późniejszy niż moment wykrycia")
+
+    if owner_id != incident.owner_id:
+        if not can_change_owner(by, incident):
+            raise PermissionError("Opiekuna zmienia Kierownik albo obecny opiekun incydentu")
+        owner = session.get(User, owner_id) if owner_id is not None else None
+        if owner is None or not owner.is_active or owner.role is Role.ADMIN:
+            raise ValueError("Opiekunem może być aktywny Kierownik albo Pracownik")
+
+    incident.title, incident.description = title.strip(), description.strip()
+    incident.detected_at, incident.occurred_at, incident.owner_id = detected, occurred, owner_id
+    session.info["audit_comment"] = reason.strip() or None
+    try:
+        session.flush()
+    finally:
+        session.info.pop("audit_comment", None)

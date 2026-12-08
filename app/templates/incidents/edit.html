@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Edycja {{ incident.number }} – System rejestrowania incydentów{% endblock %}
+{% block content %}
+  <p><a href="/incydenty/{{ incident.id }}">Wróć do incydentu</a></p>
+  <h1>Edycja danych</h1>
+  <p><strong>{{ incident.number }}</strong></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/incydenty/{{ incident.id }}/edycja">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required></label></p>
+    <p><label>Opis <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
+    <p><label>Moment wystąpienia, jeśli znany
+      <input type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></label></p>
+    <p><label>Moment wykrycia (czas polski)
+      <input type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></label></p>
+    <p class="hint">Od momentu wykrycia liczą się terminy 24 h i 72 h. Zmienisz go tylko z powodem i tylko dopóki żaden raport nie poszedł do CSIRT.</p>
+    <p><label>Powód zmiany momentu wykrycia
+      <textarea name="reason" rows="2" placeholder="wymagany tylko przy zmianie momentu wykrycia">{{ form.reason or '' }}</textarea></label></p>
+    {% if owner_editable %}
+    <p><label>Opiekun
+      <select name="owner_id">
+        {% if not form.owner_id %}<option value="">– brak –</option>{% endif %}
+        {% for o in owners %}
+        <option value="{{ o.id }}" {{ "selected" if form.owner_id == o.id }}>{{ o.first_name }} {{ o.last_name }} ({{ ROLE_NAMES[o.role] }})</option>
+        {% endfor %}
+      </select></label></p>
+    {% else %}
+    <p class="hint">Opiekuna zmienia Kierownik albo obecny opiekun.</p>
+    {% endif %}
+    <div class="actions">
+      <button type="submit" class="btn-accept">Zapisz zmiany</button>
+      <a class="btn btn-plain" href="/incydenty/{{ incident.id }}">Anuluj</a>
+    </div>
+  </form>
+{% endblock %}
