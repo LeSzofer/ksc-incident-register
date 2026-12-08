@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, object_session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Entity, Role, User, UserSession
+from app.services.register import state_of
 from app.services.sessions import CONFIRM_TIME, IDLE_TIME, active_session
 
 SESSION_COOKIE = "ksc_session"
@@ -41,6 +42,7 @@ def _local_time(value: datetime | None) -> str:
 
 
 templates.env.filters["local"] = _local_time
+templates.env.globals["state_of"] = state_of  # kolor wiersza listy incydentów (moduł 5b)
 
 
 class LoginRequired(Exception):  # noqa: N818 – to sygnał przekierowania, nie błąd

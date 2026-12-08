@@ -295,3 +295,24 @@ td input { width: 9rem; }
 
 /* formularze w panelu – czytelna szerokość pól */
 .panel > form { max-width: 34rem; }
+
+/* --- lista incydentów (moduł 5b) – kolory stanów wg autora ---------------------------------- */
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; margin-bottom: 1.25rem; }
+.filters label { min-width: 10rem; }
+.filters label.check { display: flex; align-items: center; gap: .4rem; min-width: 0; padding-bottom: .6rem; }
+.filters input[type="checkbox"] { width: auto; margin: 0; }
+.nowrap { white-space: nowrap; }
+
+.incidents td:first-child { border-left: 5px solid var(--state); }
+.badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #fff; background: var(--state); }
+.st-w-toku { --state: var(--accent); }
+.st-zamkniete { --state: var(--accept); }
+.st-odrzucone { --state: var(--decision); }
+:root[data-theme="dark"] .badge { color: #141414; }
+
+.deadline strong { white-space: nowrap; }
+.deadline small { display: block; color: var(--muted); }
+.dl-zblizajacy { display: block; padding: .2rem .5rem; background: var(--fix-soft); border-radius: var(--r-inner); }
+.dl-zblizajacy small { color: var(--fix-text); font-weight: 600; }
+.dl-przekroczony { display: block; padding: .2rem .5rem; color: var(--decision); background: var(--decision-soft); border-radius: var(--r-inner); }
+.dl-przekroczony small { color: var(--decision); font-weight: 600; }

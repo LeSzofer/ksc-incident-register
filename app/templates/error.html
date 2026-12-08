@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – System rejestrowania incydentów{% endblock %}
+{% block body %}
+<div class="public">
+  <header class="public-title"><h1>System rejestrowania incydentów</h1></header>
+  <main class="login-card">
+    <h2>{{ title }}</h2>
+    <p role="alert">{{ detail }}</p>
+    <p><a class="btn" href="/">Wróć do strony głównej</a></p>
+  </main>
+  <footer class="public-footer"></footer>
+</div>
+{% endblock %}

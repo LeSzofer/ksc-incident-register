@@ -63,3 +63,21 @@ def test_menu_wg_roli(web, db, role, present, absent):
         assert label in page
     for label in absent + ["Konta użytkowników"]:
         assert label not in page
+
+
+def test_czytelna_strona_bledu(web, db):
+    make_user(db)
+    login(web)
+    response = web.get("/admin/uzytkownicy")
+    assert response.status_code == 403
+    assert "Brak uprawnień" in response.text and "Brak uprawnień do tej strony" in response.text
+    missing = web.get("/nie-ma-takiej")
+    assert missing.status_code == 404 and "Nie ma takiej strony" in missing.text
+
+
+def test_blad_dla_javascriptu_zostaje_json(web, db):
+    make_user(db)
+    login(web)
+    response = web.get("/admin/uzytkownicy", headers={"accept": "application/json"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Brak uprawnień do tej strony"}

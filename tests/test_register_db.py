@@ -1,0 +1,175 @@
+"""Rejestr incydentów: filtry i najbliższy termin (moduł 5b). Dane fikcyjne."""
+
+from datetime import datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.models import Entity, Report
+from app.services.deadlines import DeadlineStatus, EntityType, ReportType, local_to_utc
+from app.services.incident_workflow import IncidentStatus, TransitionRequest
+from app.services.incidents import change_status, classify, mark_submitted, register_incident
+from app.services.register import State, list_incidents
+from tests.web import make_user
+
+S = IncidentStatus
+R = ReportType
+
+
+def _t(text: str) -> datetime:
+    return local_to_utc(datetime.fromisoformat(text))
+
+
+DETECTED = _t("2026-12-04 08:15")
+
+
+def _profile(db, entity_type=EntityType.KLUCZOWY):
+    entity = Entity(name="EnergoSieć Testowa", address="ul. Przykładowa 1", nip="1234563218")
+    entity.entity_type = entity_type
+    db.add(entity)
+    db.flush()
+
+
+def _serious(db, title="Ransomware SCADA", detected=DETECTED):
+    incident = register_incident(db, title=title, detected_at=detected)
+    change_status(db, incident, S.ANALIZA, TransitionRequest(), at=detected + timedelta(minutes=30))
+    classify(
+        db,
+        incident,
+        is_serious=True,
+        justification="20 000 odbiorców",
+        at=detected + timedelta(hours=1),
+    )
+    return incident
+
+
+def _report(db, incident, report_type) -> Report:
+    return db.scalars(
+        select(Report).where(Report.incident_id == incident.id, Report.report_type == report_type)
+    ).one()
+
+
+def _only(db, now):
+    (row,) = list_incidents(db, now=now)
+    return row
+
+
+# --- najbliższy termin ---------------------------------------------------------------------------
+
+
+def test_najpierw_wczesne_ostrzezenie_24h(db):
+    _profile(db)
+    _serious(db)
+    deadline = _only(db, DETECTED + timedelta(hours=2)).next_deadline
+    assert deadline.report_name == "Wczesne ostrzeżenie"
+    assert deadline.due_at == DETECTED + timedelta(hours=24)
+    assert deadline.status is DeadlineStatus.W_TOKU
+
+
+def test_stan_terminu_zbliza_sie_i_przekroczony(db):
+    _profile(db)
+    _serious(db)
+    assert _only(db, DETECTED + timedelta(hours=19)).next_deadline.status is (
+        DeadlineStatus.ZBLIZAJACY  # zostało mniej niż 25% z 24 h
+    )
+    assert _only(db, DETECTED + timedelta(hours=25)).next_deadline.status is (
+        DeadlineStatus.PRZEKROCZONY
+    )
+
+
+def test_po_wczesnym_ostrzezeniu_zgloszenie_72h(db):
+    _profile(db)
+    incident = _serious(db)
+    mark_submitted(
+        db,
+        _report(db, incident, R.EARLY_WARNING),
+        at=DETECTED + timedelta(hours=3),
+        reference_number="EW-1",
+    )
+    deadline = _only(db, DETECTED + timedelta(hours=4)).next_deadline
+    assert deadline.report_name == "Zgłoszenie"
+    assert deadline.due_at == DETECTED + timedelta(hours=72)
+
+
+def test_po_zgloszeniu_sprawozdanie_koncowe_miesiac(db):
+    _profile(db)
+    incident = _serious(db)
+    for report_type, hours in ((R.EARLY_WARNING, 3), (R.NOTIFICATION, 30)):
+        mark_submitted(
+            db,
+            _report(db, incident, report_type),
+            at=DETECTED + timedelta(hours=hours),
+            reference_number=f"{report_type}-1",
+        )
+    deadline = _only(db, DETECTED + timedelta(days=2)).next_deadline
+    assert deadline.report_name == "Sprawozdanie końcowe"
+    assert deadline.due_at == _t("2027-01-05 23:59:59.999999")  # zgłoszenie 05.12 → do 05.01
+
+
+def test_bez_terminu_gdy_niesklasyfikowany(db):
+    _profile(db)
+    register_incident(db, title="Skan portów", detected_at=DETECTED)
+    assert _only(db, DETECTED).next_deadline is None
+
+
+def test_bez_terminu_gdy_brak_typu_podmiotu(db):
+    _profile(db)
+    _serious(db)
+    db.get(Entity, 1).entity_type = None  # np. Kierownik wyczyścił typ w profilu
+    db.flush()
+    assert _only(db, DETECTED).next_deadline is None
+
+
+# --- filtry i kolejność --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def three(db):
+    _profile(db)
+    owner = make_user(db, "opiekun")
+    open_ = register_incident(db, title="DDoS portalu klienta", detected_at=_t("2026-12-01 10:00"))
+    open_.owner_id = owner.id
+    rejected = register_incident(db, title="Fałszywy alarm IDS", detected_at=_t("2026-12-02 10:00"))
+    rejected.status = S.ODRZUCONY
+    closed = register_incident(db, title="Phishing 100%_test", detected_at=_t("2026-12-03 10:00"))
+    closed.status = S.ZAMKNIETY
+    db.flush()
+    return {"open": open_, "rejected": rejected, "closed": closed, "owner": owner}
+
+
+def _titles(rows):
+    return [row.incident.title for row in rows]
+
+
+def test_najnowsze_wykrycie_pierwsze(db, three):
+    rows = list_incidents(db, now=DETECTED)
+    assert _titles(rows) == ["Phishing 100%_test", "Fałszywy alarm IDS", "DDoS portalu klienta"]
+    assert rows[2].owner.login == "opiekun"
+
+
+@pytest.mark.parametrize(
+    ("state", "title"),
+    [
+        (State.W_TOKU, "DDoS portalu klienta"),
+        (State.ZAMKNIETE, "Phishing 100%_test"),
+        (State.ODRZUCONE, "Fałszywy alarm IDS"),
+    ],
+)
+def test_filtr_stanu(db, three, state, title):
+    assert _titles(list_incidents(db, now=DETECTED, state=state)) == [title]
+
+
+def test_szukaj_po_numerze_i_tytule(db, three):
+    assert _titles(list_incidents(db, now=DETECTED, search="ddos")) == ["DDoS portalu klienta"]
+    number = three["rejected"].number
+    assert _titles(list_incidents(db, now=DETECTED, search=number)) == ["Fałszywy alarm IDS"]
+    # % i _ to zwykłe znaki, nie symbole wieloznaczne SQL
+    assert _titles(list_incidents(db, now=DETECTED, search="100%_")) == ["Phishing 100%_test"]
+    assert list_incidents(db, now=DETECTED, search="%") == list_incidents(
+        db, now=DETECTED, search="100%"
+    )
+
+
+def test_tylko_moje(db, three):
+    rows = list_incidents(db, now=DETECTED, owner_id=three["owner"].id)
+    assert _titles(rows) == ["DDoS portalu klienta"]
