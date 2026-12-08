@@ -1,0 +1,531 @@
+"""Rejestracja incydentu i strona szczegółów (FR-01; moduł 5c). Kierownik i Pracownik.
+
+Decyzje autora (DECYZJE-MODUL5.md, 11–12): formularz – minimum (tytuł, moment wykrycia,
+opcjonalnie wystąpienie i opis), opiekun = osoba rejestrująca; zakładki: podstawowe, analiza,
+raporty, historia. Moduł 5d (decyzje 13–14): zmiana statusu i klasyfikacja – Kierownik i Pracownik;
+oznaczenie raportu jako przekazanego – tylko użytkownik zweryfikowany (FR-17).
+"""
+
+from datetime import datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import check_csrf, current_session, get_now, render, require_role
+from app.config import get_settings
+from app.db import get_db
+from app.models import (
+    AuditLog,
+    ClassificationAssessment,
+    Entity,
+    Incident,
+    Report,
+    Role,
+    User,
+    UserSession,
+)
+from app.services.deadlines import local_to_utc
+from app.services.incident_workflow import IncidentStatus, TransitionRequest, allowed_transitions
+from app.services.incidents import (
+    EDITABLE_STATUSES,
+    can_change_owner,
+    change_status,
+    classify,
+    mark_submitted,
+    register_incident,
+    update_incident,
+)
+from app.services.register import REPORT_NAMES, report_deadlines, state_of
+from app.services.report_content import (
+    FORMS,
+    current_content,
+    eligible_people,
+    has_form,
+    missing_fields,
+    save_content,
+)
+from app.services.report_rules import CSIRT_NOTICES
+
+router = APIRouter(
+    prefix="/incydenty",
+    include_in_schema=False,
+    dependencies=[Depends(require_role(Role.KIEROWNIK, Role.PRACOWNIK))],
+)
+
+Db = Annotated[Session, Depends(get_db)]
+Sess = Annotated[UserSession, Depends(current_session)]
+Now = Annotated[datetime, Depends(get_now)]
+TABS = {
+    "podstawowe": "Podstawowe",
+    "analiza": "Analiza",
+    "raporty": "Raporty",
+    "historia": "Historia",
+}
+FUTURE_TOLERANCE = timedelta(minutes=1)  # różnica zegarów przeglądarki i serwera
+
+
+def _local_input(value: str, name: str) -> datetime | None:
+    """Pole datetime-local (czas polski, bez strefy) → UTC; puste → None."""
+    if not value.strip():
+        return None
+    try:
+        local = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError(f"{name}: nieprawidłowa data i godzina") from None
+    # shortcut: godzina dwuznaczna (zmiana czasu w październiku) jest odrzucana z komunikatem;
+    # wybór „letni / zimowy” w formularzu dodać, gdyby był potrzebny
+    return local_to_utc(local)
+
+
+def _now_input(now: datetime) -> str:
+    return now.astimezone(get_settings().tz).strftime("%Y-%m-%dT%H:%M")
+
+
+@router.get("/nowy")
+def new_page(request: Request, session: Sess, now: Now):
+    form = {"detected_at": _now_input(now)}
+    return render(request, "incidents/new.html", session, form=form, max_time=_now_input(now))
+
+
+@router.post("/nowy", dependencies=[Depends(check_csrf)])
+def new_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    title: Annotated[str, Form()],
+    detected_at: Annotated[str, Form()],
+    occurred_at: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+):
+    form = {"title": title, "detected_at": detected_at, "occurred_at": occurred_at}
+    form["description"] = description
+    try:
+        detected = _local_input(detected_at, "Moment wykrycia")
+        if detected is None:
+            raise ValueError("Podaj moment wykrycia")
+        if detected > now + FUTURE_TOLERANCE:
+            raise ValueError("Moment wykrycia nie może być w przyszłości")
+        incident = register_incident(
+            db,
+            title=title.strip(),
+            detected_at=detected,
+            occurred_at=_local_input(occurred_at, "Moment wystąpienia"),
+            description=description.strip(),
+            owner_id=session.user_id,  # decyzja autora: opiekun = osoba rejestrująca
+        )
+    except ValueError as error:
+        db.rollback()
+        return render(
+            request,
+            "incidents/new.html",
+            session,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            form=form,
+            max_time=_now_input(now),
+            error=str(error),
+        )
+    db.commit()
+    return RedirectResponse(f"/incydenty/{incident.id}?info=nowy", status.HTTP_303_SEE_OTHER)
+
+
+def _incident(db: Session, incident_id: int) -> Incident:
+    incident = db.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nie ma takiego incydentu")
+    return incident
+
+
+def _detail(request, db, session, now, incident, tab, *, status_code=200, **extra):
+    """Strona incydentu; `extra` – np. błąd formularza i wpisane dane do ponownego pokazania."""
+    tab = tab if tab in TABS else "podstawowe"
+    reports = list(db.scalars(select(Report).where(Report.incident_id == incident.id)))
+    entity = db.get(Entity, 1)
+    context = {
+        "incident": incident,
+        "state": state_of(incident.status),
+        "owner": db.get(User, incident.owner_id) if incident.owner_id else None,
+        "tabs": TABS,
+        "tab": tab,
+        "reports": report_deadlines(entity.entity_type if entity else None, incident, reports, now),
+        "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
+        "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
+        "now_input": _now_input(now),
+        "forms": {t.value for t in FORMS},
+        "missing_of": lambda r: missing_fields(r, current_content(db, r)),
+        "assessment": db.scalars(
+            select(ClassificationAssessment)
+            .where(ClassificationAssessment.incident_id == incident.id)
+            .order_by(ClassificationAssessment.id.desc())
+        ).first(),
+    } | extra
+    if tab == "historia":
+        report_ids = [r.id for r in reports]
+        context["log"] = db.execute(
+            select(AuditLog, User)
+            .outerjoin(User, AuditLog.user_id == User.id)
+            .where(
+                or_(
+                    and_(AuditLog.table_name == "incident", AuditLog.record_id == incident.id),
+                    and_(AuditLog.table_name == "report", AuditLog.record_id.in_(report_ids)),
+                )
+            )
+            .order_by(AuditLog.id.desc())
+        ).all()
+    return render(request, "incidents/detail.html", session, status_code=status_code, **context)
+
+
+def _back(incident: Incident, tab: str, info: str) -> RedirectResponse:
+    url = f"/incydenty/{incident.id}?zakladka={tab}&info={info}"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/{incident_id}")
+def detail_page(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    zakladka: str = "podstawowe",
+    info: str = "",
+):
+    incident = _incident(db, incident_id)
+    return _detail(request, db, session, now, incident, zakladka, info=info)
+
+
+# --- zmiana statusu (decyzja autora 13: Kierownik i Pracownik) ------------------------------------
+
+
+@router.post("/{incident_id}/status", dependencies=[Depends(check_csrf)])
+def status_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    target: Annotated[str, Form()],
+    comment: Annotated[str, Form()] = "",
+    lessons_learned: Annotated[str, Form()] = "",
+    rejection_reason: Annotated[str, Form()] = "",
+    csirt_notice: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id)
+    try:
+        if target not in IncidentStatus.__members__:
+            raise ValueError("Nieznany status")
+        change_status(
+            db,
+            incident,
+            IncidentStatus(target),
+            TransitionRequest(
+                comment=comment.strip() or None,
+                lessons_learned=lessons_learned.strip() or None,
+                rejection_reason=rejection_reason.strip() or None,
+                csirt_notice=csirt_notice.strip() or None,
+            ),
+            at=now,
+        )
+    except ValueError as error:  # TransitionError, ReportRuleError – komunikat dla użytkownika
+        db.rollback()
+        form = {"target": target, "comment": comment, "lessons_learned": lessons_learned}
+        form |= {"rejection_reason": rejection_reason, "csirt_notice": csirt_notice}
+        incident = _incident(db, incident_id)
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "podstawowe",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            status_form=form,
+        )
+    db.commit()
+    return _back(incident, "podstawowe", "status")
+
+
+# --- klasyfikacja wg art. 11 ust. 4 UKSC ----------------------------------------------------------
+
+
+def _optional_int(value: str, name: str) -> int | None:
+    if not value.strip():
+        return None
+    if not value.strip().isdigit():
+        raise ValueError(f"{name}: podaj liczbę całkowitą (bez spacji i znaków)")
+    return int(value)
+
+
+@router.post("/{incident_id}/klasyfikacja", dependencies=[Depends(check_csrf)])
+def classify_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    is_serious: Annotated[str, Form()] = "",
+    justification: Annotated[str, Form()] = "",
+    affected_users: Annotated[str, Form()] = "",
+    impact_duration_minutes: Annotated[str, Form()] = "",
+    geographic_scope: Annotated[str, Form()] = "",
+    sector_factors: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id)
+    form = {"is_serious": is_serious, "justification": justification}
+    form |= {"affected_users": affected_users, "impact_duration_minutes": impact_duration_minutes}
+    form |= {"geographic_scope": geographic_scope, "sector_factors": sector_factors}
+    try:
+        if is_serious not in ("tak", "nie"):
+            raise ValueError("Wybierz wynik oceny: incydent poważny – tak albo nie")
+        classify(
+            db,
+            incident,
+            is_serious=is_serious == "tak",
+            justification=justification,
+            at=now,
+            affected_users=_optional_int(affected_users, "Liczba użytkowników"),
+            impact_duration_minutes=_optional_int(impact_duration_minutes, "Czas oddziaływania"),
+            geographic_scope=geographic_scope.strip() or None,
+            sector_factors=sector_factors.strip() or None,
+        )
+    except ValueError as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "analiza",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            classify_form=form,
+        )
+    db.commit()
+    return _back(incident, "raporty" if incident.is_serious else "analiza", "klasyfikacja")
+
+
+# --- przekazanie raportu (system z art. 46 ust. 1 UKSC) -------------------------------------------
+
+
+@router.post("/{incident_id}/raporty/{report_id}/przekazany", dependencies=[Depends(check_csrf)])
+def submitted_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    report_id: int,
+    submitted_at: Annotated[str, Form()],
+    reference_number: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id, lock=True)
+    try:
+        moment = _local_input(submitted_at, "Moment przekazania")
+        if moment is None:
+            raise ValueError("Podaj moment przekazania")
+        if moment > now + FUTURE_TOLERANCE:
+            raise ValueError("Moment przekazania nie może być w przyszłości")
+        mark_submitted(db, report, at=moment, reference_number=reference_number, by=session.user)
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "raporty",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            submit_form={
+                "report_id": report_id,
+                "submitted_at": submitted_at,
+                "reference_number": reference_number,
+            },
+        )
+    db.commit()
+    return _back(incident, "raporty", "przekazany")
+
+
+# --- edycja danych podstawowych (decyzje autora 16–18) --------------------------------------------
+
+
+def _local_value(moment: datetime | None) -> str:
+    return moment.astimezone(get_settings().tz).strftime("%Y-%m-%dT%H:%M") if moment else ""
+
+
+def _edit_page(request, db, session, now, incident, *, form, status_code=200, error=None):
+    owners = db.scalars(
+        select(User)
+        .where(User.is_active.is_(True), User.role.in_([Role.KIEROWNIK, Role.PRACOWNIK]))
+        .order_by(User.last_name, User.first_name)
+    ).all()
+    return render(
+        request,
+        "incidents/edit.html",
+        session,
+        status_code=status_code,
+        incident=incident,
+        form=form,
+        owners=owners,
+        owner_editable=can_change_owner(session.user, incident),
+        max_time=_now_input(now),
+        error=error,
+    )
+
+
+def _editable(incident: Incident) -> Incident:
+    if incident.status not in EDITABLE_STATUSES:
+        detail = "Incydent zamknięty albo odrzucony – dane są tylko do odczytu"
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    return incident
+
+
+@router.get("/{incident_id}/edycja")
+def edit_page(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
+    incident = _editable(_incident(db, incident_id))
+    form = {
+        "title": incident.title,
+        "description": incident.description,
+        "detected_at": _local_value(incident.detected_at),
+        "occurred_at": _local_value(incident.occurred_at),
+        "owner_id": incident.owner_id,
+    }
+    return _edit_page(request, db, session, now, incident, form=form)
+
+
+@router.post("/{incident_id}/edycja", dependencies=[Depends(check_csrf)])
+def edit_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    title: Annotated[str, Form()],
+    detected_at: Annotated[str, Form()],
+    description: Annotated[str, Form()] = "",
+    occurred_at: Annotated[str, Form()] = "",
+    owner_id: Annotated[str, Form()] = "",
+    reason: Annotated[str, Form()] = "",
+):
+    incident = _editable(_incident(db, incident_id))
+    form = {"title": title, "description": description, "detected_at": detected_at}
+    form |= {"occurred_at": occurred_at, "reason": reason}
+    try:
+        if owner_id and not owner_id.isdigit():
+            raise ValueError("Nieprawidłowy opiekun")
+        form["owner_id"] = int(owner_id) if owner_id else incident.owner_id
+        detected = _local_input(detected_at, "Moment wykrycia")
+        if detected is None:
+            raise ValueError("Podaj moment wykrycia")
+        update_incident(
+            db,
+            incident,
+            by=session.user,
+            now=now,
+            title=title,
+            description=description,
+            detected_at=detected,
+            occurred_at=_local_input(occurred_at, "Moment wystąpienia"),
+            owner_id=form["owner_id"],
+            reason=reason,
+        )
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _edit_page(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            form=form,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+        )
+    db.commit()
+    return _back(incident, "podstawowe", "zapisano")
+
+
+# --- treść raportu (moduł 6b – pola wg ustawy) --------------------------------------------------
+
+
+def _report_of(db: Session, incident: Incident, report_id: int, *, lock: bool = False) -> Report:
+    """Raport incydentu albo 404. `lock` – przy zapisie: blokada wiersza do końca transakcji
+    (SELECT … FOR UPDATE), żeby zapis szkicu i oznaczenie „przekazany” nie przeplotły się."""
+    report = db.get(Report, report_id, with_for_update=lock, populate_existing=lock)
+    if report is None or report.incident_id != incident.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nie ma takiego raportu")
+    return report
+
+
+def _report_page(
+    request, db, session, incident, report, *, form=None, error=None, info="", status_code=200
+):
+    content = current_content(db, report) if has_form(report) else report.content or {}
+    if form is None:
+        form = {k: v for k, v in content.items() if isinstance(v, str)}
+        for key in ("reporter", "contact"):
+            form[key] = str((content.get(key) or {}).get("user_id") or "")
+        form["secret"] = content.get("secret") or {}
+    return render(
+        request,
+        "incidents/report.html",
+        session,
+        status_code=status_code,
+        incident=incident,
+        report=report,
+        report_name=REPORT_NAMES[report.report_type],
+        fields=FORMS.get(report.report_type, ()),
+        content=content,
+        form=form,
+        people=eligible_people(db),
+        missing=missing_fields(report, content) if has_form(report) else [],
+        editable=has_form(report) and report.submitted_at is None,
+        error=error,
+        info=info,
+    )
+
+
+@router.get("/{incident_id}/raporty/{report_id}")
+def report_page(
+    request: Request, db: Db, session: Sess, incident_id: int, report_id: int, info: str = ""
+):
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id)
+    return _report_page(request, db, session, incident, report, info=info)
+
+
+@router.post("/{incident_id}/raporty/{report_id}", dependencies=[Depends(check_csrf)])
+async def report_submit(request: Request, db: Db, session: Sess, incident_id: int, report_id: int):
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id, lock=True)
+    data = {k: str(v) for k, v in (await request.form()).items()}
+    try:
+        save_content(db, report, by=session.user, data=data)
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        report = _report_of(db, incident, report_id)
+        form = data | {"secret": {k[7:]: True for k, v in data.items() if k.startswith("secret_")}}
+        return _report_page(
+            request,
+            db,
+            session,
+            incident,
+            report,
+            form=form,
+            error=str(error),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    db.commit()
+    url = f"/incydenty/{incident.id}/raporty/{report.id}?info=zapisano"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)

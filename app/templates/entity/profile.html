@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_info.html" import info_icon %}
+{% block title %}Dane o firmie – System rejestrowania incydentów{% endblock %}
+{% macro head(name, label, help=none) %}
+  <span class="field-head"><label for="f-{{ name }}">{{ label }}</label>{{ info_icon(help or name, "-" ~ name if help else "") }}</span>
+{% endmacro %}
+{% macro field(name, label, help=none, type="text", maxlength=200) %}
+  <p>{{ head(name, label, help) }}
+    <input id="f-{{ name }}" type="{{ type }}" name="{{ name }}" value="{{ form[name] or '' }}" maxlength="{{ maxlength }}"{% if not editable %} disabled{% endif %}></p>
+{% endmacro %}
+{% block content %}
+  <h1>Dane o firmie</h1>
+  {% if info == "zapisano" %}<p role="status">Dane zapisane.</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  {% if not profile %}
+  <p>Administrator nie wpisał jeszcze nazwy, adresu siedziby i NIP podmiotu.</p>
+  {% else %}
+  <p class="hint">Dane trafiają do raportów dla CSIRT (art. 12 ust. 1 pkt 1 UKSC). Pola jak w wykazie podmiotów (art. 7 ust. 2 UKSC) – ikonka (i) wyjaśnia każde z nich.
+    {% if editable %}Każda zmiana jest zapisywana w dzienniku zmian.{% else %}Uzupełnia je Kierownik.{% endif %}</p>
+
+  <h2>Podstawowe (wpisuje Administrator)</h2>
+  <dl class="facts">
+    <dt>Nazwa (firma)</dt><dd>{{ profile.name }}</dd>
+    <dt>Adres siedziby</dt><dd>{{ profile.address }}</dd>
+    <dt>NIP</dt><dd>{{ profile.nip }}</dd>
+  </dl>
+
+  <form method="post" action="/podmiot" class="profile">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <h2 id="rejestry">Rejestry i kontakt</h2>
+    {{ field("registry_number", "Numer z właściwego rejestru", maxlength=50) }}
+    {{ field("regon", "REGON", maxlength=14) }}
+    {{ field("regulated_activity_number", "Numer we właściwym rejestrze działalności regulowanej", maxlength=100) }}
+    {{ field("correspondence_address", "Adres do korespondencji", maxlength=500) }}
+    {{ field("e_delivery_address", "Adres do doręczeń elektronicznych") }}
+    {{ field("email", "Adres poczty elektronicznej", type="email", maxlength=254) }}
+    {{ field("phone", "Numer telefonu przyporządkowany do wykonywanej działalności", maxlength=30) }}
+
+    <h2 id="typ">Typ i sektor</h2>
+    <p>{{ head("entity_type", "Typ podmiotu") }}
+      <select id="f-entity_type" name="entity_type"{% if not editable %} disabled{% endif %}>
+        <option value="">– do uzupełnienia –</option>
+        {% for value, name in entity_types.items() %}
+        <option value="{{ value.value }}" {{ "selected" if form.entity_type == value.value }}>{{ name }}</option>
+        {% endfor %}
+      </select></p>
+    <p>{{ head("sector_choice", "Sektor i podsektor") }}
+      <select id="f-sector_choice" name="sector_choice"{% if not editable %} disabled{% endif %}>
+        <option value="">– do uzupełnienia –</option>
+        {% for annex in (1, 2) %}
+        <optgroup label="Załącznik nr {{ annex }} – sektory {{ 'kluczowe' if annex == 1 else 'ważne' }}">
+          {% for index, choice in sector_choices if choice.annex == annex %}
+          <option value="{{ index }}" {{ "selected" if form.sector_choice == index | string }}>{{ choice.label }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select></p>
+    <p>{{ head("entity_kind", "Rodzaj podmiotu") }}
+      <textarea id="f-entity_kind" name="entity_kind" rows="2" maxlength="1000"{% if not editable %} disabled{% endif %}>{{ form.entity_kind or '' }}</textarea></p>
+    <p>{{ head("size_category", "Kategoria wielkości") }}
+      <select id="f-size_category" name="size_category"{% if not editable %} disabled{% endif %}>
+        <option value="">– do uzupełnienia –</option>
+        {% for value, name in sizes.items() %}
+        <option value="{{ value.value }}" {{ "selected" if form.size_category == value.value }}>{{ name }}</option>
+        {% endfor %}
+      </select></p>
+    <fieldset class="choice">
+      <legend>Podmiot krytyczny</legend>
+      <span class="field-head"><label><input type="checkbox" name="is_critical_entity" value="tak" {{ "checked" if form.is_critical_entity }}{% if not editable %} disabled{% endif %}> tak</label>{{ info_icon("is_critical_entity") }}</span>
+    </fieldset>
+
+    <h2 id="csirt">Właściwy CSIRT</h2>
+    <p>{{ head("competent_csirt", "Adresat raportów") }}
+      <input id="f-competent_csirt" name="competent_csirt" list="csirt-list" value="{{ form.competent_csirt or '' }}" maxlength="100"{% if not editable %} disabled{% endif %}></p>
+    <datalist id="csirt-list">{% for hint in csirt_hints %}<option value="{{ hint }}">{% endfor %}</datalist>
+
+    <h2 id="iod">Inspektor ochrony danych {{ info_icon("dpo") }}</h2>
+    {{ field("dpo_name", "Imię i nazwisko albo punkt kontaktowy", help="dpo") }}
+    {{ field("dpo_email", "E-mail", help="dpo", type="email", maxlength=254) }}
+    {{ field("dpo_phone", "Telefon", help="dpo", maxlength=30) }}
+
+    {% if editable %}<button type="submit" class="btn-accept">Zapisz dane</button>{% endif %}
+  </form>
+  {% endif %}
+{% endblock %}

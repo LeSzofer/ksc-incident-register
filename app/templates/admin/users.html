@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Konta użytkowników – KSC Incident Register{% endblock %}
+{% from "_info.html" import info_icon %}
+{% block title %}Konta użytkowników – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <h1>Konta użytkowników</h1>
-  <p><a href="/admin/uzytkownicy/nowy">Nowe konto</a> · <a href="/">Strona główna</a></p>
-  <table>
+  <p><a class="btn" href="/admin/uzytkownicy/nowy">Nowe konto</a></p>
+  <div class="table-wrap"><table>
     <thead>
-      <tr><th>Login</th><th>Imię i nazwisko</th><th>Rola</th><th>Stan</th><th>Weryfikacja</th><th></th></tr>
+      <tr><th>Login</th><th>Imię i nazwisko</th><th>Rola</th><th>Stan</th><th>Weryfikacja {{ info_icon("verification") }}</th><th></th></tr>
     </thead>
     <tbody>
       {% for u in users %}
@@ -19,10 +20,13 @@
           {% elif u.must_change_password %}czeka na zmianę hasła
           {% else %}aktywne{% endif %}
         </td>
-        <td>{{ "potwierdzone" if u.is_verified else "niepotwierdzone" }}</td>
+        <td>
+          {% if u.role.value == "ADMIN" %}nie dotyczy
+          {% else %}{{ "potwierdzone" if u.is_verified else "niepotwierdzone" }}{% endif %}
+        </td>
         <td><a href="/admin/uzytkownicy/{{ u.id }}">Edytuj</a></td>
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

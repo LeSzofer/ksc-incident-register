@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models import AuditLog, Role
 from app.services.verification import set_pin
-from tests.web import NOW, csrf_of, login, make_user
+from tests.web import NOW, csrf_of, login, make_entity, make_user
 
 PIN = "468213"
 
@@ -51,6 +51,7 @@ def test_najpierw_haslo_potem_pin(web, db):
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.PRACOWNIK])
 def test_strony_tylko_dla_kierownika(web, db, role):
+    make_entity(db)
     make_user(db, "inny", role)
     login(web, "inny")
     assert web.get("/kierownik/uzytkownicy").status_code == 403

@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% from "_info.html" import info_icon %}
+{% set deadline_labels = {
+  "W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony",
+  "PRZEKAZANY": "przekazany", "PRZEKAZANY_PO_TERMINIE": "przekazany po terminie", "NIE_DOTYCZY": "nie dotyczy",
+} %}
+{% block title %}{{ incident.number }} – System rejestrowania incydentów{% endblock %}
+{% block content %}
+  <p><a href="/">Wróć do listy</a></p>
+  <h1>{{ incident.title }}</h1>
+  <p class="st-{{ state.value }}"><strong>{{ incident.number }}</strong> <span class="badge">{{ incident.status.label }}</span></p>
+  {% set infos = {
+    "nowy": "Incydent zarejestrowany. Jesteś jego opiekunem.",
+    "status": "Status zmieniony.",
+    "klasyfikacja": "Ocena klasyfikacji zapisana.",
+    "przekazany": "Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.",
+    "zapisano": "Zmiany zapisane.",
+  } %}
+  {% if info in infos %}<p role="status">{{ infos[info] }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  <nav class="tabs" aria-label="Zakładki incydentu">
+    {% for key, label in tabs.items() %}
+    <a href="?zakladka={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tab == "podstawowe" %}
+  {% if incident.status.value not in ("ZAMKNIETY", "ODRZUCONY") %}
+  <p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/edycja">Edytuj dane</a></p>
+  {% endif %}
+  <dl class="facts">
+    <dt>Wykryto</dt><dd>{{ incident.detected_at | local }}</dd>
+    <dt>Wystąpienie</dt><dd>{{ incident.occurred_at | local or "nieznane" }}</dd>
+    <dt>Opiekun</dt><dd>{{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</dd>
+    <dt>Incydent poważny</dt>
+    <dd>{{ "tak" if incident.is_serious else "nie" if incident.is_serious == false else "brak oceny (do klasyfikacji)" }}</dd>
+    {% if incident.closed_at %}<dt>Zakończenie obsługi</dt><dd>{{ incident.closed_at | local }}</dd>{% endif %}
+    <dt>Opis</dt><dd class="text">{{ incident.description or "–" }}</dd>
+    {% if incident.lessons_learned %}<dt>Wnioski</dt><dd class="text">{{ incident.lessons_learned }}</dd>{% endif %}
+    {% if incident.rejection_reason %}<dt>Uzasadnienie odrzucenia</dt><dd class="text">{{ incident.rejection_reason }}</dd>{% endif %}
+  </dl>
+
+  {% if targets %}
+  {% set f = status_form or {} %}
+  <h2>Zmień status</h2>
+  <div class="status-actions">
+    {% for target in targets %}
+    {% set backward = target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY" %}
+    {% if target.value == "SKLASYFIKOWANY" %}
+      <p><a class="btn btn-accept" href="?zakladka=analiza">Sklasyfikuj (zakładka Analiza)</a></p>
+    {% else %}
+    <form method="post" action="/incydenty/{{ incident.id }}/status" class="status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="target" value="{{ target.value }}">
+      {% if backward %}
+        <span class="field-head"><label for="f-comment">Powód cofnięcia (wymagany)</label>{{ info_icon("backward") }}</span>
+          <textarea id="f-comment" name="comment" rows="2" required>{{ f.comment if f.target == "ANALIZA" else "" }}</textarea>
+        <button type="submit" class="btn-fix">Cofnij do analizy</button>
+      {% elif target.value == "ZAMKNIETY" %}
+        <span class="field-head"><label for="f-lessons">Wnioski po incydencie (wymagane)</label>{{ info_icon("lessons_learned") }}</span>
+          <textarea id="f-lessons" name="lessons_learned" rows="3" required>{{ f.lessons_learned or "" }}</textarea>
+        <button type="submit" class="btn-decision">Zamknij incydent</button>
+      {% elif target.value == "ODRZUCONY" %}
+        <span class="field-head"><label for="f-rejection">Uzasadnienie – dlaczego to fałszywy alarm (wymagane)</label>{{ info_icon("rejection_reason") }}</span>
+          <textarea id="f-rejection" name="rejection_reason" rows="2" required>{{ f.rejection_reason or "" }}</textarea>
+        {% if submitted_any %}
+        <span class="field-head"><label for="f-csirt-notice">Informacja przekazana CSIRT</label>{{ info_icon("csirt_notice") }}</span>
+          <textarea id="f-csirt-notice" name="csirt_notice" rows="2" required>{{ f.csirt_notice or "" }}</textarea>
+        {% endif %}
+        <button type="submit" class="btn-decision">Odrzuć jako fałszywy alarm</button>
+      {% else %}
+        <button type="submit" class="btn-accept">{{ "Rozpocznij analizę" if target.value == "ANALIZA" else "Rozpocznij obsługę" }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% elif tab == "analiza" %}
+  <h2>Klasyfikacja (art. 11 ust. 4 UKSC) {{ info_icon("classification") }}</h2>
+  {% if assessment %}
+  <dl class="facts">
+    <dt>Incydent poważny</dt><dd>{{ "tak" if assessment.is_serious else "nie" }}</dd>
+    <dt>Ocena z</dt><dd>{{ assessment.assessed_at | local }}</dd>
+    <dt>Liczba użytkowników</dt><dd>{{ assessment.affected_users if assessment.affected_users is not none else "–" }}</dd>
+    <dt>Czas oddziaływania</dt><dd>{{ assessment.impact_duration_minutes ~ " min" if assessment.impact_duration_minutes is not none else "–" }}</dd>
+    <dt>Zasięg geograficzny</dt><dd>{{ assessment.geographic_scope or "–" }}</dd>
+    <dt>Czynniki sektorowe</dt><dd class="text">{{ assessment.sector_factors or "–" }}</dd>
+    <dt>Uzasadnienie</dt><dd class="text">{{ assessment.justification }}</dd>
+  </dl>
+  {% else %}
+  <p>Brak oceny.</p>
+  {% endif %}
+
+  {% if incident.status.value == "ANALIZA" %}
+  {% set c = classify_form or {} %}
+  <h2>{{ "Nowa ocena" if assessment else "Oceń incydent" }}</h2>
+  <p class="hint">Kryteria z art. 11 ust. 4 pkt 1–4 UKSC; wynik oceniasz sam i uzasadniasz.</p>
+  <form method="post" action="/incydenty/{{ incident.id }}/klasyfikacja">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p><span class="field-head"><label for="f-users">Liczba użytkowników, których dotyczy</label>{{ info_icon("affected_users") }}</span>
+      <input id="f-users" name="affected_users" inputmode="numeric" value="{{ c.affected_users or '' }}"></p>
+    <p><span class="field-head"><label for="f-duration">Czas oddziaływania w minutach</label>{{ info_icon("impact_duration") }}</span>
+      <input id="f-duration" name="impact_duration_minutes" inputmode="numeric" value="{{ c.impact_duration_minutes or '' }}"></p>
+    <p><span class="field-head"><label for="f-scope">Zasięg geograficzny</label>{{ info_icon("geographic_scope") }}</span>
+      <input id="f-scope" name="geographic_scope" maxlength="500" value="{{ c.geographic_scope or '' }}"></p>
+    <p><span class="field-head"><label for="f-factors">Czynniki sektorowe</label>{{ info_icon("sector_factors") }}</span>
+      <textarea id="f-factors" name="sector_factors" rows="2">{{ c.sector_factors or '' }}</textarea></p>
+    <fieldset class="choice">
+      <legend>Incydent poważny?</legend>
+      <p class="field-head">Co to znaczy {{ info_icon("is_serious") }}</p>
+      <label><input type="radio" name="is_serious" value="tak" {{ "checked" if c.is_serious == "tak" }} required> tak – powstaną raporty do CSIRT</label>
+      <label><input type="radio" name="is_serious" value="nie" {{ "checked" if c.is_serious == "nie" }}> nie</label>
+    </fieldset>
+    <p><label>Uzasadnienie (wymagane) <textarea name="justification" rows="3" required>{{ c.justification or '' }}</textarea></label></p>
+    <button type="submit" class="btn-accept">Zapisz ocenę</button>
+  </form>
+  {% elif incident.status.value == "ZAREJESTROWANY" %}
+  <p class="hint">Ocenę zapisuje się w statusie Analiza – rozpocznij analizę w zakładce Podstawowe.</p>
+  {% elif incident.status.value in ("SKLASYFIKOWANY", "OBSLUGA") %}
+  <p class="hint">Zmiana oceny: cofnij status do analizy (zakładka Podstawowe), z komentarzem.</p>
+  {% endif %}
+
+  {% elif tab == "raporty" %}
+  {% if reports %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Raport</th><th>Termin</th><th>Stan</th><th>Przekazano {{ info_icon("submitted") }}</th><th>Nr referencyjny</th><th></th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a>
+            {% if r.report.report_type.value in forms and not r.report.submitted_at and not r.report.not_applicable %}
+              {% set gaps = missing_of(r.report) %}
+              <br><small class="{{ 'gap' if gaps else 'ok' }}">{{ "brakuje pól: " ~ gaps | length if gaps else "treść kompletna" }}</small>
+            {% endif %}</td>
+          <td class="nowrap">{{ r.deadline.due_at | local if r.deadline else "–" }}</td>
+          <td>
+            {% if r.status %}<span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }}</span>
+            {% elif r.report.not_applicable %}nie dotyczy{% else %}–{% endif %}
+          </td>
+          <td class="nowrap">{{ r.report.submitted_at | local or "–" }}</td>
+          <td>{{ r.report.reference_number or "–" }}</td>
+          <td>
+            {% if not r.report.submitted_at and not r.report.not_applicable %}
+              {% if user.is_verified %}
+              {% set s = submit_form if submit_form and submit_form.report_id == r.report.id else {} %}
+              <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}/przekazany">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Przekazano <input type="datetime-local" name="submitted_at" value="{{ s.submitted_at or now_input }}" max="{{ now_input }}" required></label>
+                <label>Nr referencyjny <input name="reference_number" maxlength="100" value="{{ s.reference_number or '' }}" required></label>
+                <button type="submit" class="btn-accept">Oznacz jako przekazany</button>
+              </form>
+              {% else %}
+              <span class="hint">Oznaczyć może tylko osoba zweryfikowana przez Kierownika</span>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Brak raportów. Powstaną po klasyfikacji incydentu jako poważny (zakładka Analiza).</p>
+  {% endif %}
+  {% if reports %}
+  <p class="hint">Raporty przekazuje się systemem z art. 46 ust. 1 UKSC; tutaj zapisujesz datę i numer referencyjny z tego systemu.</p>
+  {% endif %}
+
+  {% else %}
+  <h2>Statusy</h2>
+  <ol class="timeline">
+    <li><strong>Zarejestrowany</strong> <span class="hint">{{ incident.created_at | local }}</span></li>
+    {% for t in incident.transitions | sort(attribute="at") %}
+    <li><strong>{{ t.from_status.label }} → {{ t.to_status.label }}</strong> <span class="hint">{{ t.at | local }}</span>
+      {% if t.comment %}<br>{{ t.comment }}{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <h2>Dziennik zmian</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th><th>Zmiany</th></tr></thead>
+      <tbody>
+        {% for entry, who in log %}
+        <tr>
+          <td class="nowrap">{{ entry.at | local }}</td>
+          <td>{{ who.first_name ~ " " ~ who.last_name if who else "system" }}</td>
+          <td>{{ AUDIT_ACTIONS.get(entry.action, entry.action) }} {{ "raport" if entry.table_name == "report" else "incydent" }}</td>
+          <td>
+            <ul class="changes">
+              {% for field, (before, after) in entry.changes.items() if field not in ("id", "number", "incident_id", "created_at") %}
+              <li>{{ FIELD_LABELS.get(field, field) }}: {% if entry.action == "UPDATE" %}{{ before | audit_value }} → {% endif %}{{ after | audit_value }}</li>
+              {% endfor %}
+            </ul>
+            {% if entry.comment %}<p class="hint">{{ entry.comment }}</p>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}

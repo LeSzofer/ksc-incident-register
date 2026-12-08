@@ -79,7 +79,7 @@ docker compose exec app python -m app.admin
 docker compose exec app python -m app.demo
 ```
 
-Potem logowanie na `http://localhost:8000/login`. Sesja wygasa po 30 min bez działania (z 5 min na potwierdzenie „Czy nadal pracujesz?”); konto z hasłem od Administratora najpierw zmienia hasło.
+Potem logowanie na `http://localhost:8000/login`. Sesja wygasa po 1 h bez działania (z 5 min na potwierdzenie „Czy nadal pracujesz?”); konto z hasłem od Administratora najpierw zmienia hasło.
 
 ### Testy i lint (bez Dockera)
 

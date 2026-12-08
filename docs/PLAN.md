@@ -70,7 +70,7 @@ Decyzje techniczne:
 | FR-10 | Dziennik zmian (audit log) incydentów i raportów – kto, kiedy, co (art. 10 ust. 4 i 6) | MUST |
 | FR-11 | Oznaczanie informacji stanowiących tajemnicę prawnie chronioną (art. 12 ust. 8) – widoczne w PDF | SHOULD |
 | FR-12 | Zadanie „poinformuj użytkowników usług” dla incydentu poważnego (art. 11 ust. 2b) | SHOULD |
-| FR-13 | Logowanie i role: **Administrator** (tylko konta użytkowników i podstawowe dane podmiotu, bez wglądu w incydenty, notatki i raporty), **Kierownik** (wgląd we wszystko, modyfikacje, weryfikacja użytkowników), **Pracownik** (rejestracja i obsługa incydentów, raporty, osoba kontaktowa dla CSIRT). Po 5 nieudanych próbach blokada konta na 30 min (wcześniej odblokowuje Kierownik). Sesja: 30 min bezczynności + 5 min na potwierdzenie | MUST |
+| FR-13 | Logowanie i role: **Administrator** (tylko konta użytkowników i podstawowe dane podmiotu, bez wglądu w incydenty, notatki i raporty), **Kierownik** (wgląd we wszystko, modyfikacje, weryfikacja użytkowników), **Pracownik** (rejestracja i obsługa incydentów, raporty, osoba kontaktowa dla CSIRT). Po 5 nieudanych próbach blokada konta na 30 min (wcześniej odblokowuje Kierownik). Sesja: 1 h bezczynności + 5 min na potwierdzenie | MUST |
 | FR-14 | Eksport rejestru do CSV | COULD |
 | FR-15 | Moduł CER – drugi tor terminów dla podmiotu krytycznego | COULD |
 | FR-16 | Czysta instalacja: pusta baza, pierwsze konto Administratora tworzone poleceniem (bez domyślnego hasła w kodzie i konfiguracji) | MUST |

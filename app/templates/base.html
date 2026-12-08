@@ -3,27 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}KSC Incident Register{% endblock %}</title>
+  <title>{% block title %}System rejestrowania incydentów{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
   {% if user %}<script src="/static/session.js" defer></script>{% endif %}
 </head>
 <body{% if user %} data-session-idle="{{ session_idle }}" data-session-confirm="{{ session_confirm }}" data-csrf="{{ csrf_token }}"{% endif %}>
-  {% if user %}
-  <header>
-    <span>{{ user.first_name }} {{ user.last_name }} ({{ ROLE_NAMES[user.role] }})</span>
-    <a href="/zmiana-hasla">Zmień hasło</a>
-    {% if user.role.value == "KIEROWNIK" %}<a href="/kierownik/pin">Zmień PIN</a>{% endif %}
+{% block body %}
+  {% macro item(href, label) %}
+    <li><a href="{{ href }}"{% if request.url.path == href or (href != "/" and request.url.path.startswith(href ~ "/")) %} aria-current="page"{% endif %}>{{ label }}</a></li>
+  {% endmacro %}
+  {% macro soon(label) %}
+    <li><span class="soon">{{ label }}<small>w przygotowaniu</small></span></li>
+  {% endmacro %}
+
+  <header class="topbar">
+    <button id="menu-toggle" class="icon-btn" type="button" aria-controls="menu" aria-expanded="true" aria-label="Pokaż lub schowaj menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="topbar-title">System rejestrowania incydentów{% if entity %}<small>{{ entity.name }}</small>{% endif %}</div>
+    <span id="clock" class="topbar-clock"></span>
+    <div class="topbar-user desktop-only">{{ user.first_name }} {{ user.last_name }}<small>{{ ROLE_NAMES[user.role] }}</small></div>
+    <button class="theme-toggle btn-plain desktop-only" type="button">Motyw</button>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Wyloguj</button>
+      <button type="submit" class="btn-plain">Wyloguj</button>
     </form>
   </header>
-  <dialog id="session-dialog" aria-labelledby="session-dialog-title">
+
+  <div class="shell">
+    <nav id="menu" class="menu" aria-label="Menu główne">
+      <ul>
+        {% if user.role.value == "ADMIN" %}
+          {{ item("/admin/uzytkownicy", "Konta użytkowników") }}
+          {{ item("/admin/podmiot", "Dane podmiotu") }}
+        {% else %}
+          {{ item("/", "Lista incydentów") }}
+          {{ soon("Notatki") }}
+          {{ item("/podmiot", "Dane o firmie") }}
+          <li><a href="/podmiot#csirt">Dane CSIRT</a></li>
+          <li><a href="/podmiot#iod">Inspektor ochrony danych</a></li>
+          {% if user.role.value == "KIEROWNIK" %}
+            <li><hr></li>
+            {{ item("/kierownik/uzytkownicy", "Weryfikacja użytkowników") }}
+            {{ item("/kierownik/pin", "Zmień PIN") }}
+          {% endif %}
+        {% endif %}
+        <li><hr></li>
+        {{ item("/zmiana-hasla", "Zmień hasło") }}
+        <li class="mobile-only"><hr></li>
+        <li class="mobile-only menu-user">{{ user.first_name }} {{ user.last_name }}<small>{{ ROLE_NAMES[user.role] }}</small></li>
+        <li class="mobile-only"><button class="theme-toggle btn-plain" type="button">Motyw</button></li>
+      </ul>
+    </nav>
+    <main class="content">
+      <div class="panel">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <dialog id="session-dialog" class="panel" aria-labelledby="session-dialog-title">
     <p id="session-dialog-title">Czy nadal pracujesz? Bez odpowiedzi sesja wygaśnie za <strong id="session-countdown"></strong>.</p>
-    <button type="button" id="session-extend">Tak, pracuję dalej</button>
+    <button type="button" id="session-extend" class="btn-accept">Tak, pracuję dalej</button>
   </dialog>
-  {% endif %}
-  <main>
-    {% block content %}{% endblock %}
-  </main>
+{% endblock %}
 </body>
 </html>

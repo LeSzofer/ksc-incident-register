@@ -9,6 +9,9 @@ class _OkSession:
     def execute(self, _statement):
         return None
 
+    def get(self, _model, _id):  # strona logowania pyta o profil podmiotu
+        return None
+
 
 class _BrokenSession:
     def execute(self, _statement):

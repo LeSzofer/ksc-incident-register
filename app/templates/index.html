@@ -1,16 +1,61 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
+{% set deadline_labels = {"W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
+{% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
 {% block content %}
-  <h1>KSC Incident Register</h1>
-  {% if user.role.value == "ADMIN" %}
-  <ul>
-    <li><a href="/admin/uzytkownicy">Konta użytkowników</a></li>
-    <li><a href="/admin/podmiot">Dane podmiotu</a></li>
-  </ul>
-  {% elif user.role.value == "KIEROWNIK" %}
-  <ul>
-    <li><a href="/kierownik/uzytkownicy">Weryfikacja użytkowników i odblokowanie kont</a></li>
-  </ul>
+  <div class="title-row">
+    <h1>Lista incydentów</h1>
+    <a class="btn btn-accept" href="/incydenty/nowy">Zarejestruj incydent</a>
+  </div>
+
+  <form class="filters" method="get" action="/" role="search">
+    <label>Stan
+      <select name="stan">
+        <option value="">wszystkie</option>
+        <option value="w-toku" {{ "selected" if filters.stan == "w-toku" }}>w toku</option>
+        <option value="zamkniete" {{ "selected" if filters.stan == "zamkniete" }}>zamknięte</option>
+        <option value="odrzucone" {{ "selected" if filters.stan == "odrzucone" }}>odrzucone</option>
+      </select>
+    </label>
+    <label>Szukaj <input type="search" name="q" value="{{ filters.q }}" placeholder="numer albo tytuł" maxlength="100"></label>
+    <label class="check"><input type="checkbox" name="moje" value="true" {{ "checked" if filters.moje }}> Tylko moje</label>
+    <button type="submit">Pokaż</button>
+    {% if filters.stan or filters.q or filters.moje %}<a href="/">Wyczyść filtry</a>{% endif %}
+  </form>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="incidents">
+      <thead>
+        <tr><th>Numer</th><th>Tytuł</th><th>Status</th><th>Wykryto</th><th>Opiekun</th><th>Najbliższy termin {{ info_icon("next_deadline") }}</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set i = row.incident %}
+        <tr class="st-{{ state_of(i.status).value }}">
+          <td class="nowrap"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
+          <td>{{ i.title }}</td>
+          <td><span class="badge">{{ i.status.label }}</span></td>
+          <td class="nowrap">{{ i.detected_at | local }}</td>
+          <td>{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
+          <td>
+            {% if row.next_deadline %}
+            {% set d = row.next_deadline %}
+            <span class="deadline dl-{{ d.status.value | lower }}">
+              {{ d.report_name }}<br><strong>{{ d.due_at | local }}</strong>
+              <small>{{ deadline_labels[d.status.value] }}{% if d.tentative %}, jeśli poważny{% endif %}</small>
+            </span>
+            {% else %}–{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Liczba incydentów: {{ rows | length }}</p>
+  {% elif filters.stan or filters.q or filters.moje %}
+  <p>Brak incydentów spełniających filtry. <a href="/">Pokaż wszystkie</a>.</p>
   {% else %}
-  <p>Zalogowano. Rejestr incydentów pojawi się w kolejnych etapach.</p>
+  <p>Rejestr jest pusty. <a href="/incydenty/nowy">Zarejestruj pierwszy incydent</a>.</p>
   {% endif %}
 {% endblock %}

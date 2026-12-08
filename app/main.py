@@ -1,22 +1,30 @@
 """Punkt wejścia aplikacji FastAPI."""
 
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __doc__ as app_description
-from app.api import admin, auth, health, manager
+from app.api import admin, auth, entity, health, incidents, manager
 from app.api.deps import (
     LoginRequired,
     SetupRequired,
     current_session,
     current_user,
+    get_now,
     render,
+    templates,
 )
-from app.models import UserSession
+from app.db import get_db
+from app.models import Role, User, UserSession
+from app.services.register import State, list_incidents
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -32,6 +40,14 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
+}
+
+
+ERROR_PAGES = {
+    400: ("Nieprawidłowe żądanie", ""),
+    403: ("Brak uprawnień", ""),
+    404: ("Nie ma takiej strony", "Sprawdź adres albo wróć do strony głównej."),
+    405: ("Niedozwolona operacja", "Tej strony nie można otworzyć w ten sposób."),
 }
 
 
@@ -57,6 +73,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(admin.router)
     app.include_router(manager.router)
+    app.include_router(incidents.router)
+    app.include_router(entity.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -64,6 +82,20 @@ def create_app() -> FastAPI:
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, exc: StarletteHTTPException) -> Response:
+        """Przeglądarka – czytelna strona błędu; żądania z JavaScriptu – jak dotąd (JSON)."""
+        if "text/html" not in request.headers.get("accept", ""):
+            return await http_exception_handler(request, exc)
+        title, detail = ERROR_PAGES.get(exc.status_code, ("Błąd", exc.detail))
+        return templates.TemplateResponse(
+            request,
+            "error.html",
+            {"title": title, "detail": exc.detail if exc.status_code in (400, 403) else detail},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(LoginRequired)
     def _login_required(request: Request, exc: LoginRequired) -> Response:
@@ -76,10 +108,23 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     def index(
         request: Request,
-        _user: Annotated[object, Depends(current_user)],
+        user: Annotated[User, Depends(current_user)],
         session: Annotated[UserSession, Depends(current_session)],
+        db: Annotated[Session, Depends(get_db)],
+        now: Annotated[datetime, Depends(get_now)],
+        stan: str = "",
+        q: str = "",
+        moje: bool = False,
     ):
-        return render(request, "index.html", session)
+        """Rejestr incydentów – strona startowa Kierownika i Pracownika (moduł 5b)."""
+        if user.role is Role.ADMIN:  # decyzja autora: Administrator od razu w swoim panelu
+            return RedirectResponse("/admin/uzytkownicy", status_code=303)
+        state = State(stan) if stan in set(State) else None
+        rows = list_incidents(
+            db, now=now, state=state, search=q, owner_id=user.id if moje else None
+        )
+        filters = {"stan": state, "q": q, "moje": moje}
+        return render(request, "index.html", session, rows=rows, filters=filters, now=now)
 
     return app
 

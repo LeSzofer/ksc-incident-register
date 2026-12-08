@@ -14,17 +14,22 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Role, User, UserSession
+from app.help_texts import HELP
+from app.models import Entity, Role, User, UserSession
+from app.services.deadlines import ReportType
+from app.services.incident_workflow import IncidentStatus
+from app.services.register import REPORT_NAMES, state_of
 from app.services.sessions import CONFIRM_TIME, IDLE_TIME, active_session
 
 SESSION_COOKIE = "ksc_session"
 LOGIN_CSRF_COOKIE = "ksc_login_csrf"  # przed zalogowaniem nie ma sesji, więc token w ciasteczku
 PASSWORD_CHANGE_PATHS = {"/zmiana-hasla", "/logout", "/sesja/przedluz"}
 PIN_SETUP_PATH = "/kierownik/pin"
+ENTITY_SETUP_PATH = "/admin/podmiot"
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 templates.env.globals["ROLE_NAMES"] = {
@@ -40,6 +45,59 @@ def _local_time(value: datetime | None) -> str:
 
 
 templates.env.filters["local"] = _local_time
+templates.env.globals["HELP"] = HELP  # wyjaśnienia pól – ikonka (i), szablon _info.html
+templates.env.globals["state_of"] = state_of  # kolor wiersza listy incydentów (moduł 5b)
+
+
+def _audit_value(value) -> str:
+    """Wartość z dziennika zmian po polsku: daty w czasie polskim, tak/nie, puste jako –."""
+    if value is None or value == "" or value == {} or value == []:
+        return "–"
+    if isinstance(value, bool):
+        return "tak" if value else "nie"
+    if isinstance(value, dict | list):  # np. treść raportu (JSON) – szczegóły w module 6
+        return "(dane formularza)"
+    if isinstance(value, str):
+        if value in IncidentStatus.__members__:
+            return IncidentStatus(value).label
+        if value in ReportType.__members__:
+            return REPORT_NAMES[ReportType(value)]
+        if len(value) >= 19 and value[4] == "-" and "T" in value:
+            try:
+                return _local_time(datetime.fromisoformat(value))
+            except ValueError:
+                pass
+    return str(value)
+
+
+templates.env.filters["audit_value"] = _audit_value
+templates.env.globals["AUDIT_ACTIONS"] = {
+    "INSERT": "utworzono",
+    "UPDATE": "zmieniono",
+    "DELETE": "usunięto",
+}
+templates.env.globals["FIELD_LABELS"] = {
+    "title": "tytuł",
+    "description": "opis",
+    "status": "status",
+    "detected_at": "wykryto",
+    "occurred_at": "wystąpienie",
+    "closed_at": "zakończenie obsługi",
+    "owner_id": "opiekun (nr konta)",
+    "is_serious": "poważny",
+    "is_unlawful": "działanie bezprawne",
+    "affects_other_member_states": "wpływ na inne państwa UE",
+    "is_critical_by_csirt": "krytyczny (CSIRT)",
+    "lessons_learned": "wnioski",
+    "rejection_reason": "uzasadnienie odrzucenia",
+    "related_incident_id": "powiązany incydent",
+    "report_type": "rodzaj raportu",
+    "not_applicable": "nie dotyczy",
+    "content": "treść",
+    "submitted_at": "przekazano",
+    "reference_number": "nr referencyjny",
+    "parent_report_id": "raport uzupełniany",
+}
 
 
 class LoginRequired(Exception):  # noqa: N818 – to sygnał przekierowania, nie błąd
@@ -82,6 +140,13 @@ def current_user(
     needs_pin = user.role is Role.KIEROWNIK and user.pin_hash is None  # FR-17: PIN na starcie
     if needs_pin and path not in PASSWORD_CHANGE_PATHS | {PIN_SETUP_PATH}:
         raise SetupRequired(PIN_SETUP_PATH)
+    # czysta instalacja: nazwa podmiotu na stronie logowania – Administrator wpisuje ją najpierw
+    if (
+        user.role is Role.ADMIN
+        and path not in PASSWORD_CHANGE_PATHS | {ENTITY_SETUP_PATH}
+        and object_session(session).get(Entity, 1) is None
+    ):
+        raise SetupRequired(ENTITY_SETUP_PATH)
     return user
 
 
@@ -124,8 +189,9 @@ def render(
     status_code: int = 200,
     **context,
 ):
-    """Strona HTML; dla zalogowanego – dane do nagłówka, wylogowania i okna „30 + 5 min”."""
+    """Strona HTML; dla zalogowanego – dane do nagłówka, wylogowania i okna „1 h + 5 min”."""
     if session is not None:
+        context.setdefault("entity", object_session(session).get(Entity, 1))
         context |= {
             "user": session.user,
             "csrf_token": session.csrf_token,
