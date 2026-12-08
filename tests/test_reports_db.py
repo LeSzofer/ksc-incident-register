@@ -276,6 +276,11 @@ def test_po_zgloszeniu_powstaje_sprawozdanie_koncowe(db):
     mark_submitted(db, notification, at=_t("2026-12-05 10:00"), reference_number="Z1")
     final = _reports(db, incident)[R.FINAL]
     assert final.submitted_at is None
+    with pytest.raises(ValueError, match="po zakończeniu obsługi"):  # obsługa trwa (art. 12b)
+        mark_submitted(db, final, at=_t("2026-12-20 10:00"), reference_number="K1")
+    change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=_t("2026-12-06 10:00"))
+    lessons = TransitionRequest(lessons_learned="kopie offline")
+    change_status(db, incident, S.ZAMKNIETY, lessons, at=_t("2026-12-15 10:00"))
     mark_submitted(db, final, at=_t("2026-12-20 10:00"), reference_number="K1")
 
 

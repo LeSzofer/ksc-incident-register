@@ -121,7 +121,7 @@ def test_uzupelnienie_wymaga_wczesniej_przekazanego_raportu():
 def test_sprawozdania_wymagaja_przekazanego_zgloszenia(report_type):
     problems = _problems(
         report_type,
-        S.OBSLUGA,
+        S.ZAMKNIETY,  # końcowe i tak wymaga zamknięcia – tu sprawdzamy tylko warunek zgłoszenia
         entity_type=EntityType.KLUCZOWY,
         is_serious=True,
         reports=[_sent(R.EARLY_WARNING)],
@@ -129,6 +129,17 @@ def test_sprawozdania_wymagaja_przekazanego_zgloszenia(report_type):
     assert problems == [
         "Sprawozdania przekazuje się po zgłoszeniu incydentu (art. 11 ust. 1 pkt 4a–4c UKSC)"
     ]
+
+
+@pytest.mark.parametrize("status", [S.SKLASYFIKOWANY, S.OBSLUGA])
+def test_koncowe_dopiero_po_zamknieciu(status):
+    # art. 12b – gdy obsługa trwa, w terminie końcowego idzie sprawozdanie z postępu
+    sent = [_sent(R.EARLY_WARNING), _sent(R.NOTIFICATION)]
+    kwargs = {"entity_type": EntityType.KLUCZOWY, "is_serious": True, "reports": sent}
+    problems = _problems(R.FINAL, status, **kwargs)
+    assert len(problems) == 1 and "po zakończeniu obsługi" in problems[0]
+    can_submit(R.FINAL, S.ZAMKNIETY, **kwargs)
+    can_submit(R.PROGRESS, S.OBSLUGA, **kwargs)  # z postępu – właśnie w trakcie obsługi
 
 
 def test_po_odrzuceniu_tylko_uzupelnienie():

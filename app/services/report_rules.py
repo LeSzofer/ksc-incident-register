@@ -115,6 +115,13 @@ def can_submit(
                 "Sprawozdania przekazuje się po zgłoszeniu incydentu "
                 "(art. 11 ust. 1 pkt 4a–4c UKSC)"
             )
+    if report_type is ReportType.FINAL and status is not IncidentStatus.ZAMKNIETY:
+        # art. 12b – gdy obsługa trwa w terminie końcowego, idzie sprawozdanie z postępu
+        problems.append(
+            "Sprawozdanie końcowe przekazuje się po zakończeniu obsługi – najpierw zamknij "
+            "incydent; jeśli obsługa trwa w terminie końcowego, przekaż sprawozdanie z postępu "
+            "(art. 12b UKSC)"
+        )
     if problems:
         raise ReportRuleError(problems)
 

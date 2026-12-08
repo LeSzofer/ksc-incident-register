@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_info.html" import info_icon %}
 {% set deadline_labels = {
-  "W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony",
+  "W_TOKU": "termin biegnie", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony",
   "PRZEKAZANY": "przekazany", "PRZEKAZANY_PO_TERMINIE": "przekazany po terminie", "NIE_DOTYCZY": "nie dotyczy",
 } %}
 {% block title %}{{ incident.number }} – System rejestrowania incydentów{% endblock %}
@@ -25,7 +25,22 @@
     {% endfor %}
   </nav>
 
+  {% macro pending_list() %}
+  <ul>
+    {% for r in pending %}
+    <li><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a>{% if r.deadline %} – termin {{ r.deadline.due_at | local }}{% if r.status %} ({{ deadline_labels[r.status.value] }}){% endif %}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endmacro %}
+
   {% if tab == "podstawowe" %}
+  {% if incident.status.value == "ZAMKNIETY" and pending %}
+  <div class="notice" role="note">
+    <p><strong>Obsługa zakończona, ale raporty do CSIRT nadal czekają na przekazanie:</strong></p>
+    {{ pending_list() }}
+    <p class="hint">Zamknięcie incydentu nie znosi obowiązku przekazania raportów (art. 11 ust. 1 pkt 4–4c UKSC).</p>
+  </div>
+  {% endif %}
   {% if incident.status.value not in ("ZAMKNIETY", "ODRZUCONY") %}
   <p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/edycja">Edytuj dane</a></p>
   {% endif %}
@@ -60,6 +75,12 @@
       {% elif target.value == "ZAMKNIETY" %}
         <span class="field-head"><label for="f-lessons">Wnioski po incydencie (wymagane)</label>{{ info_icon("lessons_learned") }}</span>
           <textarea id="f-lessons" name="lessons_learned" rows="3" required>{{ f.lessons_learned or "" }}</textarea>
+        {% if pending %}
+        <div class="notice" role="note">
+          <p><strong>Po zamknięciu nadal trzeba przekazać:</strong></p>
+          {{ pending_list() }}
+        </div>
+        {% endif %}
         <button type="submit" class="btn-decision">Zamknij incydent</button>
       {% elif target.value == "ODRZUCONY" %}
         <span class="field-head"><label for="f-rejection">Uzasadnienie – dlaczego to fałszywy alarm (wymagane)</label>{{ info_icon("rejection_reason") }}</span>
@@ -145,7 +166,9 @@
           <td>{{ r.report.reference_number or "–" }}</td>
           <td>
             {% if not r.report.submitted_at and not r.report.not_applicable %}
-              {% if user.is_verified %}
+              {% if r.report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
+              <span class="hint">Przekazuje się po zakończeniu obsługi (zamknięciu incydentu); gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b UKSC)</span>
+              {% elif user.is_verified %}
               {% set s = submit_form if submit_form and submit_form.report_id == r.report.id else {} %}
               <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}/przekazany">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
