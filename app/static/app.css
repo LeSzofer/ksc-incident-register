@@ -352,3 +352,9 @@ textarea {
 .choice label { display: flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
 .choice input { width: auto; margin: 0; }
 td form input[type="datetime-local"] { width: 12.5rem; }
+
+/* --- dane o firmie (moduł 6a) ------------------------------------------------------------- */
+.profile { max-width: 40rem; }
+.profile h2 { scroll-margin-top: 5rem; }
+label small.hint { font-weight: 400; }
+input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity: 1; background: var(--surface-2); }

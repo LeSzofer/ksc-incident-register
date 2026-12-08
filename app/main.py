@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __doc__ as app_description
-from app.api import admin, auth, health, incidents, manager
+from app.api import admin, auth, entity, health, incidents, manager
 from app.api.deps import (
     LoginRequired,
     SetupRequired,
@@ -74,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(manager.router)
     app.include_router(incidents.router)
+    app.include_router(entity.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

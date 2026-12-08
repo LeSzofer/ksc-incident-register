@@ -40,9 +40,9 @@
         {% else %}
           {{ item("/", "Lista incydentów") }}
           {{ soon("Notatki") }}
-          {{ soon("Dane o firmie") }}
-          {{ soon("Dane CSIRT") }}
-          {{ soon("Inspektor ochrony danych") }}
+          {{ item("/podmiot", "Dane o firmie") }}
+          <li><a href="/podmiot#csirt">Dane CSIRT</a></li>
+          <li><a href="/podmiot#iod">Inspektor ochrony danych</a></li>
           {% if user.role.value == "KIEROWNIK" %}
             <li><hr></li>
             {{ item("/kierownik/uzytkownicy", "Weryfikacja użytkowników") }}
