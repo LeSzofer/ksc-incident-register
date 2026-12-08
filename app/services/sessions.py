@@ -1,7 +1,7 @@
 """Sesje logowania (FR-13; moduł 4b). Decyzje autora: KSC-notatki/DECYZJE-MODUL4.md.
 
-- 30 min bez działania → przeglądarka pyta „Czy nadal pracujesz?”, 5 min na odpowiedź;
-  po 35 min serwer i tak uznaje sesję za wygasłą,
+- 1 h bez działania → przeglądarka pyta „Czy nadal pracujesz?”, 5 min na odpowiedź;
+  po 65 min serwer i tak uznaje sesję za wygasłą (decyzja autora 05.12: 1 h zamiast 30 min),
 - nowe logowanie kończy poprzednią sesję tego użytkownika,
 - konto nieaktywne traci sesję od razu.
 """
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import User, UserSession
 from app.services.deadlines import to_utc
 
-IDLE_TIME = timedelta(minutes=30)
+IDLE_TIME = timedelta(hours=1)
 CONFIRM_TIME = timedelta(minutes=5)
 
 

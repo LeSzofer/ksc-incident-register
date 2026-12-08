@@ -1,6 +1,6 @@
-// Sesja „30 + 5 min” (decyzja autora, DECYZJE-MODUL4.md): po 30 min bez działania okno
+// Sesja „1 h + 5 min” (decyzja autora, DECYZJE-MODUL4.md): po 1 h bez działania okno
 // „Czy nadal pracujesz?” z odliczaniem 5 min. „Tak” przedłuża sesję, brak reakcji – strona
-// logowania. Serwer i tak unieważnia sesję po 35 min; ten skrypt tylko o tym uprzedza.
+// logowania. Serwer i tak unieważnia sesję po 65 min; ten skrypt tylko o tym uprzedza.
 // shortcut: licznik każdej karty osobno – aktywność w innej karcie nie zatrzymuje okna tutaj.
 (() => {
   const body = document.body;

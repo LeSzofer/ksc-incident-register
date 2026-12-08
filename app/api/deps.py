@@ -187,7 +187,7 @@ def render(
     status_code: int = 200,
     **context,
 ):
-    """Strona HTML; dla zalogowanego – dane do nagłówka, wylogowania i okna „30 + 5 min”."""
+    """Strona HTML; dla zalogowanego – dane do nagłówka, wylogowania i okna „1 h + 5 min”."""
     if session is not None:
         context.setdefault("entity", object_session(session).get(Entity, 1))
         context |= {

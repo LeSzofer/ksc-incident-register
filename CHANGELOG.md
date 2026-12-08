@@ -32,12 +32,13 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Logowanie i role (moduł 4):
   - hasła min. 15 znaków ze znakiem specjalnym, tylko skrót argon2id; blokada po 5 nieudanych próbach na 30 min, wcześniej odblokowuje Kierownik z powodem w dzienniku,
   - pierwsze konto Administratora poleceniem `python -m app.admin`,
-  - sesja w bazie (jedna na osobę), okno „Czy nadal pracujesz?” po 30 min bezczynności i wylogowanie po kolejnych 5 min, wymuszona zmiana hasła,
+  - sesja w bazie (jedna na osobę), okno „Czy nadal pracujesz?” po 1 h bezczynności i wylogowanie po kolejnych 5 min, wymuszona zmiana hasła,
   - ochrona formularzy przed CSRF, nagłówki bezpieczeństwa (CSP, X-Frame-Options, nosniff, Referrer-Policy, no-store),
   - panel Administratora: konta (hasło jednorazowe pokazane raz, rola, dezaktywacja, reset hasła i PIN-u), min. 1 aktywny Administrator i Kierownik, podstawowe dane podmiotu,
   - PIN Kierownika (6 cyfr, bez prostych wzorców, blokada po 5 błędach do resetu) i weryfikacja danych Kierowników i Pracowników PIN-em (FR-17).
 
 ### Changed
+- Sesja: okno „Czy nadal pracujesz?” po 1 h bezczynności zamiast 30 min (decyzja autora).
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
 
 ### Fixed

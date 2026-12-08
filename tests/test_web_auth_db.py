@@ -1,4 +1,4 @@
-"""Logowanie w przeglądarce, sesja 30 + 5 min, CSRF, nagłówki, role (moduł 4b). Dane fikcyjne."""
+"""Logowanie w przeglądarce, sesja 1 h + 5 min, CSRF, nagłówki, role (moduł 4b). Dane fikcyjne."""
 
 from datetime import timedelta
 
@@ -88,17 +88,17 @@ def test_nowe_logowanie_konczy_poprzednia_sesje(web_app, web, db):
     assert response.headers["location"] == "/login?wygasla=1"
 
 
-# --- sesja 30 + 5 min -----------------------------------------------------------------------------
+# --- sesja 1 h + 5 min ----------------------------------------------------------------------------
 
 
-def test_sesja_wygasa_po_35_minutach_bez_dzialania(web, db, clock):
+def test_sesja_wygasa_po_65_minutach_bez_dzialania(web, db, clock):
     _user(db)
     _login(web)
-    clock.now = NOW + timedelta(minutes=34)
+    clock.now = NOW + timedelta(minutes=64)
     assert web.get("/").status_code == 200  # działanie odświeża sesję
-    clock.now += timedelta(minutes=34)
+    clock.now += timedelta(minutes=64)
     assert web.get("/").status_code == 200
-    clock.now += timedelta(minutes=35)
+    clock.now += timedelta(minutes=65)
     response = web.get("/")
     assert response.headers["location"] == "/login?wygasla=1"
     assert db.scalars(select(UserSession)).first() is None
@@ -108,7 +108,7 @@ def test_strona_przekazuje_czasy_do_okna_ostrzezenia(web, db):
     _user(db)
     _login(web)
     page = web.get("/").text
-    assert 'data-session-idle="1800"' in page and 'data-session-confirm="300"' in page
+    assert 'data-session-idle="3600"' in page and 'data-session-confirm="300"' in page
     assert "/static/session.js" in page
 
 
@@ -117,9 +117,9 @@ def test_przedluzenie_sesji_wymaga_tokenu(web, db, clock):
     _login(web)
     token = _csrf(web.get("/"))
     assert web.post("/sesja/przedluz").status_code == 403
-    clock.now = NOW + timedelta(minutes=33)
+    clock.now = NOW + timedelta(minutes=63)
     assert web.post("/sesja/przedluz", headers={"X-CSRF-Token": token}).status_code == 204
-    clock.now += timedelta(minutes=33)
+    clock.now += timedelta(minutes=63)
     assert web.get("/").status_code == 200
 
 
