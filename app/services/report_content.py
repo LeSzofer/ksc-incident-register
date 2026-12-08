@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import ClassificationAssessment, Entity, Incident, Report, Role, User
 from app.services.deadlines import EntityType, ReportType, interim_report_deadline, to_utc
+from app.services.entity_profile import ENTITY_TYPE_NAMES
 from app.services.incident_workflow import IncidentStatus
 
 UNLAWFUL_CHOICES = {
@@ -322,6 +323,47 @@ def _entity_data(db: Session) -> dict:
     }
 
 
+def _header(db: Session, report: Report) -> dict:
+    """Nagłówek wydruku – kto, do kogo, o czym (poza polami z ustawy; założenie projektu).
+
+    Zapisywany razem z treścią, więc w przekazanym raporcie zostaje stan z chwili przekazania.
+    Ocena klasyfikacji (art. 11 ust. 4) – tylko w zgłoszeniu, które opisuje wpływ incydentu.
+    """
+    entity = db.get(Entity, 1)
+    header = {
+        "csirt": entity.competent_csirt if entity else None,
+        "entity_type": ENTITY_TYPE_NAMES.get(entity.entity_type) if entity else None,
+        "sector": entity.sector if entity else None,
+        "subsector": entity.subsector if entity else None,
+        "nip": entity.nip if entity else None,
+        "regon": entity.regon if entity else None,
+        "krs": entity.registry_number if entity else None,
+    }
+    if report.report_type is ReportType.NOTIFICATION:
+        assessment = _assessment(db, report.incident_id)
+        header["classification"] = (
+            {
+                "assessed_at": assessment.assessed_at.isoformat(),
+                "affected_users": assessment.affected_users,
+                "impact_duration_minutes": assessment.impact_duration_minutes,
+                "geographic_scope": assessment.geographic_scope,
+                "sector_factors": assessment.sector_factors,
+                "justification": assessment.justification,
+            }
+            if assessment
+            else None
+        )
+    return header
+
+
+def _assessment(db: Session, incident_id: int) -> ClassificationAssessment | None:
+    return db.scalars(
+        select(ClassificationAssessment)
+        .where(ClassificationAssessment.incident_id == incident_id)
+        .order_by(ClassificationAssessment.id.desc())
+    ).first()
+
+
 def _times(incident: Incident) -> dict:
     return {
         "occurred_at": incident.occurred_at.isoformat() if incident.occurred_at else None,
@@ -388,6 +430,7 @@ def refresh(db: Session, report: Report, content: dict) -> dict:
     content = dict(content)
     kinds = {f.kind: f for f in fields_for(db, report)}
     incident = db.get(Incident, report.incident_id)
+    content["header"] = _header(db, report)
     if "entity" in kinds:
         content["entity"] = _entity_data(db)
     for field in fields_for(db, report):
@@ -436,11 +479,7 @@ def suggestions(db: Session, report: Report) -> dict[str, str]:
     zgłoszenie – liczba użytkowników i zasięg z oceny klasyfikacji (art. 11 ust. 4 pkt 1 i 3)."""
     if report.report_type is not ReportType.NOTIFICATION or report.submitted_at is not None:
         return {}
-    assessment = db.scalars(
-        select(ClassificationAssessment)
-        .where(ClassificationAssessment.incident_id == report.incident_id)
-        .order_by(ClassificationAssessment.id.desc())
-    ).first()
+    assessment = _assessment(db, report.incident_id)
     if assessment is None:
         return {}
     hints = {"users": assessment.affected_users, "scope": assessment.geographic_scope}

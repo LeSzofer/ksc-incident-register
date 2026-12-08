@@ -31,7 +31,7 @@ def test_wiersz_z_kolorem_stanu_i_terminem(employee_web, db):
     assert incident.number in page and "Ransomware SCADA" in page
     assert 'class="st-w-toku"' in page and "Sklasyfikowany" in page
     assert "Wczesne ostrzeżenie" in page and "05.12.2026 08:15" in page  # 04.12 08:15 + 24 h
-    assert "w toku" in page
+    assert "termin biegnie" in page  # nie „w toku” – to nazwa stanu incydentu
 
 
 def test_przekroczony_termin_wyrozniony(employee_web, db, clock):

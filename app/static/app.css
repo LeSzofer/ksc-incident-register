@@ -141,7 +141,7 @@ button:hover, .btn:hover { filter: brightness(1.08); }
 
 /* --- komunikaty --------------------------------------------------------------------------- */
 
-[role="alert"] {
+[role="alert"], .notice {
   padding: .7rem 1rem;
   color: var(--fix-text);
   background: var(--fix-soft);

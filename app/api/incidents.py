@@ -150,13 +150,18 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
     tab = tab if tab in TABS else "podstawowe"
     reports = list(db.scalars(select(Report).where(Report.incident_id == incident.id)))
     entity = db.get(Entity, 1)
+    deadlines = report_deadlines(entity.entity_type if entity else None, incident, reports, now)
     context = {
         "incident": incident,
         "state": state_of(incident.status),
         "owner": db.get(User, incident.owner_id) if incident.owner_id else None,
         "tabs": TABS,
         "tab": tab,
-        "reports": report_deadlines(entity.entity_type if entity else None, incident, reports, now),
+        "reports": deadlines,
+        # obowiązek raportowy nie kończy się z zamknięciem obsługi (scenariusz S1) – przypominamy
+        "pending": [
+            r for r in deadlines if r.report.submitted_at is None and not r.report.not_applicable
+        ],
         "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now_input": _now_input(now),

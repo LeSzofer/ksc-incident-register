@@ -54,6 +54,12 @@ def _fill_and_submit(db, report, user, data, at, ref):
     mark_submitted(db, report, at=at, reference_number=ref, by=user)
 
 
+def _close(db, incident, at):
+    if incident.status is not S.OBSLUGA:
+        change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=at)
+    change_status(db, incident, S.ZAMKNIETY, TransitionRequest(lessons_learned="kopie"), at=at)
+
+
 def _ew_data(user):
     return {
         "reporter": str(user.id),
@@ -165,6 +171,7 @@ def test_koncowe_skutki_transgraniczne_wymagaja_opisu_przy_tak(db, notified):
     )
     save_content(db, report, by=user, data=data | {"cross_border": "nie", "cross_border_desc": "x"})
     assert report.content["cross_border_desc"] is None
+    _close(db, notified["incident"], NOTIFY_AT + timedelta(days=4))
     mark_submitted(db, report, at=NOTIFY_AT + timedelta(days=5), reference_number="SK-1", by=user)
     assert report.submitted_at is not None
 
@@ -334,3 +341,40 @@ def test_strony_wniosku_i_postepu(web, db, clock, notified):
     )
     assert response.status_code == 303
     assert _report(db, incident, ReportType.PROGRESS) is not None
+
+
+# --- nagłówek wydruku i zaległe raporty po zamknięciu (I17) -----------------------------------
+
+
+def test_wydruk_z_naglowkiem_zamrozonym_przy_przekazaniu(web, db, clock, notified):
+    clock.now = NOTIFY_AT + timedelta(days=1)
+    login(web)
+    incident = notified["incident"]
+    entity = db.get(Entity, 1)
+    entity.registry_number, entity.competent_csirt = "KRS 0000999999", "CSIRT NASK"
+    db.flush()
+    notification = _report(db, incident, ReportType.NOTIFICATION)
+    html = web.get(f"/incydenty/{incident.id}/raporty/{notification.id}/druk").text
+    assert "Dane identyfikacyjne" in html and "Podmiot kluczowy" in html
+    assert "KRS 0000123456" in html and "KRS 0000999999" not in html  # stan z chwili przekazania
+    assert "Ocena klasyfikacji" in html and "20 000 odbiorców" in html  # art. 11 ust. 4
+    final = _report(db, incident, ReportType.FINAL)  # szkic – dane aktualne, bez oceny
+    html = web.get(f"/incydenty/{incident.id}/raporty/{final.id}/druk").text
+    assert "CSIRT NASK" in html and "KRS 0000999999" in html
+    assert "Ocena klasyfikacji" not in html
+
+
+def test_zamkniecie_przypomina_o_zaleglych_raportach(web, db, clock, notified):
+    clock.now = NOTIFY_AT + timedelta(days=1)
+    login(web)
+    incident = notified["incident"]
+    change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=NOTIFY_AT)
+    page = web.get(f"/incydenty/{incident.id}").text
+    assert "Po zamknięciu nadal trzeba przekazać" in page and "Sprawozdanie końcowe" in page
+    tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
+    assert "Przekazuje się po zakończeniu obsługi" in tab  # końcowe – bez formularza „przekazany”
+    _close(db, incident, NOTIFY_AT + timedelta(hours=1))
+    page = web.get(f"/incydenty/{incident.id}").text
+    assert "nadal czekają na przekazanie" in page and "termin biegnie" in page
+    tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
+    assert "Przekazuje się po zakończeniu obsługi" not in tab and "Oznacz jako przekazany" in tab

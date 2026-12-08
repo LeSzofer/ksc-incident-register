@@ -18,6 +18,38 @@
     </p>
   </header>
 
+  {% set h = content.header %}
+  {% if h %}
+  <section class="print-field">
+    <h2>Dane identyfikacyjne</h2>
+    <p class="basis">poza polami z ustawy – założenie projektu</p>
+    <dl class="facts">
+      <dt>Adresat</dt><dd>{{ h.csirt or "–" }}</dd>
+      <dt>Podmiot</dt><dd>{{ h.entity_type or "–" }}{% if h.sector %}; sektor: {{ h.sector }}{% endif %}{% if h.subsector %}; podsektor: {{ h.subsector }}{% endif %}</dd>
+      <dt>NIP</dt><dd>{{ h.nip or "–" }}</dd>
+      <dt>REGON</dt><dd>{{ h.regon or "–" }}</dd>
+      <dt>KRS / inny rejestr</dt><dd>{{ h.krs or "–" }}</dd>
+    </dl>
+  </section>
+  {% if "classification" in h %}
+  {% set c = h.classification %}
+  <section class="print-field">
+    <h2>Ocena klasyfikacji</h2>
+    <p class="basis">art. 11 ust. 4 UKSC – ocena podmiotu, poza polami zgłoszenia</p>
+    {% if c %}
+    <dl class="facts">
+      <dt>Ocena z</dt><dd>{{ c.assessed_at | audit_value }}</dd>
+      <dt>Liczba użytkowników</dt><dd>{{ c.affected_users if c.affected_users is not none else "–" }}</dd>
+      <dt>Czas oddziaływania</dt><dd>{{ c.impact_duration_minutes ~ " min" if c.impact_duration_minutes is not none else "–" }}</dd>
+      <dt>Zasięg geograficzny</dt><dd>{{ c.geographic_scope or "–" }}</dd>
+      <dt>Czynniki sektorowe</dt><dd class="text">{{ c.sector_factors or "–" }}</dd>
+      <dt>Uzasadnienie</dt><dd class="text">{{ c.justification }}</dd>
+    </dl>
+    {% else %}<p>brak oceny</p>{% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+
   {% for field in fields %}
   <section class="print-field">
     <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
