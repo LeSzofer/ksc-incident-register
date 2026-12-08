@@ -8,10 +8,10 @@
 </head>
 <body{% if user %} data-session-idle="{{ session_idle }}" data-session-confirm="{{ session_confirm }}" data-csrf="{{ csrf_token }}"{% endif %}>
   {% if user %}
+  {% set role_names = {"ADMIN": "Administrator", "KIEROWNIK": "Kierownik", "PRACOWNIK": "Pracownik"} %}
   <header>
-    <span>{{ user.first_name }} {{ user.last_name }} ({{ ROLE_NAMES[user.role] }})</span>
+    <span>{{ user.first_name }} {{ user.last_name }} ({{ role_names[user.role.value] }})</span>
     <a href="/zmiana-hasla">Zmień hasło</a>
-    {% if user.role.value == "KIEROWNIK" %}<a href="/kierownik/pin">Zmień PIN</a>{% endif %}
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit">Wyloguj</button>

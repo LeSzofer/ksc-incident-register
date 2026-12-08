@@ -1,16 +1,81 @@
 """Logowanie w przeglądarce, sesja 30 + 5 min, CSRF, nagłówki, role (moduł 4b). Dane fikcyjne."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
 import pytest
+from fastapi import Depends
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.api.deps import SESSION_COOKIE
-from app.models import AuditLog, Role, UserSession
-from tests.web import GOOD, NOW, browser
-from tests.web import csrf_of as _csrf
-from tests.web import login as _login
-from tests.web import make_user as _user
+from app.api.deps import LOGIN_CSRF_COOKIE, SESSION_COOKIE, get_now, require_role
+from app.db import get_db
+from app.models import AuditLog, Role, User, UserSession
+from app.services.auth import hash_password
+
+NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+GOOD = "Bardzo-dlugie-haslo-1"
+
+
+def _user(db, login="pracownik", role=Role.PRACOWNIK, **extra) -> User:
+    user = User(
+        login=login,
+        password_hash=hash_password(GOOD),
+        role=role,
+        first_name="Jan",
+        last_name="Kowalski",
+        phone="+48 22 000 00 01",
+        email=f"{login}@energosiec.example",
+        **extra,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+class _Clock:
+    now = NOW
+
+
+@pytest.fixture
+def clock():
+    return _Clock()
+
+
+@pytest.fixture
+def web_app(app, db, clock):
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_now] = lambda: clock.now
+
+    @app.get("/tylko-admin")
+    def _admin_only(_user: Annotated[User, Depends(require_role(Role.ADMIN))]):
+        return "ok"
+
+    return app
+
+
+def _browser(app) -> TestClient:
+    return TestClient(
+        app, base_url="https://testserver", follow_redirects=False, headers={"accept": "text/html"}
+    )
+
+
+@pytest.fixture
+def web(web_app):
+    return _browser(web_app)
+
+
+def _login(web, login="pracownik", password=GOOD):
+    web.get("/login")
+    return web.post(
+        "/login",
+        data={"login": login, "password": password, "csrf_token": web.cookies[LOGIN_CSRF_COOKIE]},
+    )
+
+
+def _csrf(response) -> str:
+    return response.text.split('data-csrf="')[1].split('"')[0]
+
 
 # --- bez logowania --------------------------------------------------------------------------------
 
@@ -81,7 +146,7 @@ def test_bledne_haslo_ogolny_komunikat_i_licznik(web, db):
 def test_nowe_logowanie_konczy_poprzednia_sesje(web_app, web, db):
     _user(db)
     _login(web)
-    other = browser(web_app)
+    other = _browser(web_app)
     _login(other)
     assert other.get("/").status_code == 200
     response = web.get("/")
@@ -200,10 +265,10 @@ def test_strona_tylko_dla_roli(web_app, web, db):
     _user(db)
     _user(db, "admin", Role.ADMIN)
     _login(web)
-    assert web.get("/admin/uzytkownicy").status_code == 403
-    admin = browser(web_app)
+    assert web.get("/tylko-admin").status_code == 403
+    admin = _browser(web_app)
     _login(admin, "admin")
-    assert admin.get("/admin/uzytkownicy").status_code == 200
+    assert admin.get("/tylko-admin").status_code == 200
 
 
 def test_logowanie_w_dzienniku_bez_identyfikatora_sesji(web, db, clock):
