@@ -20,7 +20,7 @@ from app.api.deps import (
     set_cookie,
 )
 from app.db import get_db
-from app.models import User, UserSession
+from app.models import Entity, User, UserSession
 from app.services.auth import AuthError, authenticate, change_password
 from app.services.sessions import active_session, end_session, start_session
 
@@ -37,7 +37,8 @@ def login_page(request: Request, db: Db, now: Now, wygasla: bool = False):
         db.commit()
         return RedirectResponse("/", status.HTTP_303_SEE_OTHER)
     csrf = secrets.token_urlsafe(32)
-    response = render(request, "login.html", csrf_token=csrf, expired=wygasla)
+    entity = db.get(Entity, 1)
+    response = render(request, "login.html", csrf_token=csrf, expired=wygasla, entity=entity)
     set_cookie(response, LOGIN_CSRF_COOKIE, csrf)
     return response
 
@@ -65,6 +66,7 @@ def login_submit(
             csrf_token=expected,
             error=str(error),
             login=login,
+            entity=db.get(Entity, 1),
         )
     db.info["user_id"] = user.id
     token = start_session(db, user, now=now)  # nowy identyfikator przy każdym logowaniu

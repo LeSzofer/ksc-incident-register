@@ -16,7 +16,7 @@ from app.api.deps import (
     current_user,
     render,
 )
-from app.models import UserSession
+from app.models import Role, User, UserSession
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -76,9 +76,11 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     def index(
         request: Request,
-        _user: Annotated[object, Depends(current_user)],
+        user: Annotated[User, Depends(current_user)],
         session: Annotated[UserSession, Depends(current_session)],
     ):
+        if user.role is Role.ADMIN:  # decyzja autora: Administrator od razu w swoim panelu
+            return RedirectResponse("/admin/uzytkownicy", status_code=303)
         return render(request, "index.html", session)
 
     return app

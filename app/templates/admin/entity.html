@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Dane podmiotu – KSC Incident Register{% endblock %}
+{% block title %}Dane podmiotu – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <h1>Dane podmiotu</h1>
-  <p><a href="/">Strona główna</a></p>
+  {% if not entity %}<p role="status">Najpierw wpisz dane podmiotu – nazwa pojawi się na stronie logowania i w nagłówku. Potem możesz zakładać konta.</p>{% endif %}
   {% if info == "zapisano" %}<p role="status">Zapisano.</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/admin/podmiot">
@@ -10,7 +10,7 @@
     <p><label>Nazwa <input name="name" value="{{ entity.name if entity else '' }}" maxlength="300" required></label></p>
     <p><label>Adres siedziby <input name="address" value="{{ entity.address if entity else '' }}" maxlength="500" required></label></p>
     <p><label>NIP <input name="nip" value="{{ entity.nip if entity else '' }}" maxlength="13" required></label></p>
-    <button type="submit">Zapisz</button>
+    <button type="submit" class="btn-accept">Zapisz</button>
   </form>
-  <p>Pozostałe dane do raportowania (rejestr, typ i sektor podmiotu, właściwy CSIRT…) uzupełnia Kierownik.</p>
+  <p class="hint">Nazwa pojawi się na stronie logowania i w nagłówku. Pozostałe dane do raportowania (rejestr, typ i sektor podmiotu, właściwy CSIRT…) uzupełnia Kierownik.</p>
 {% endblock %}

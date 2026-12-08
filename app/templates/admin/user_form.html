@@ -6,7 +6,7 @@
   "nieaktywne": "Konto dezaktywowane – sesja użytkownika wygasła.",
   "ostatni": "Nie można – musi zostać co najmniej jeden aktywny " ~ (ROLE_NAMES[edited.role] if edited else "") ~ ".",
 } %}
-{% block title %}{{ "Konto " ~ edited.login if edited else "Nowe konto" }} – KSC Incident Register{% endblock %}
+{% block title %}{{ "Konto " ~ edited.login if edited else "Nowe konto" }} – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <h1>{{ "Konto " ~ edited.login if edited else "Nowe konto" }}</h1>
   <p><a href="/admin/uzytkownicy">Wróć do listy</a></p>
@@ -29,26 +29,29 @@
     <p><label>Nazwisko <input name="last_name" value="{{ form.last_name or '' }}" maxlength="100" required></label></p>
     <p><label>Telefon służbowy <input name="phone" value="{{ form.phone or '' }}" maxlength="30" required></label></p>
     <p><label>E-mail służbowy <input type="email" name="email" value="{{ form.email or '' }}" maxlength="254" required></label></p>
-    {% if edited %}<p>Zmiana danych kontaktowych albo roli kasuje potwierdzenie Kierownika.</p>{% endif %}
-    <button type="submit">{{ "Zapisz" if edited else "Załóż konto" }}</button>
+    {% if edited %}<p class="hint">Zmiana danych kontaktowych albo roli kasuje potwierdzenie Kierownika.</p>{% endif %}
+    <button type="submit" class="btn-accept">{{ "Zapisz" if edited else "Załóż konto" }}</button>
   </form>
 
   {% if edited %}
   <h2>Działania</h2>
+  <div class="actions">
   <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/reset-hasla">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Resetuj hasło</button> – nowe hasło jednorazowe, pokazane raz
+    <button type="submit" class="btn-decision" title="Nowe hasło jednorazowe, pokazane raz">Resetuj hasło</button>
   </form>
   {% if edited.role.value == "KIEROWNIK" %}
   <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/reset-pinu">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Resetuj PIN</button> – Kierownik ustawi nowy przy logowaniu
+    <button type="submit" class="btn-decision" title="Kierownik ustawi nowy PIN przy logowaniu">Resetuj PIN</button>
   </form>
   {% endif %}
   <form method="post" action="/admin/uzytkownicy/{{ edited.id }}/aktywnosc">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="active" value="{{ 'false' if edited.is_active else 'true' }}">
-    <button type="submit">{{ "Dezaktywuj konto" if edited.is_active else "Aktywuj konto" }}</button>
+    <button type="submit" class="{{ 'btn-decision' if edited.is_active else 'btn-accept' }}">{{ "Dezaktywuj konto" if edited.is_active else "Aktywuj konto" }}</button>
   </form>
+  </div>
+  <p class="hint">Reset hasła: nowe hasło jednorazowe, pokazane raz. Reset PIN-u: Kierownik ustawi nowy przy logowaniu.</p>
   {% endif %}
 {% endblock %}

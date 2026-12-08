@@ -1,16 +1,9 @@
 {% extends "base.html" %}
+{% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
 {% block content %}
-  <h1>KSC Incident Register</h1>
-  {% if user.role.value == "ADMIN" %}
-  <ul>
-    <li><a href="/admin/uzytkownicy">Konta użytkowników</a></li>
-    <li><a href="/admin/podmiot">Dane podmiotu</a></li>
-  </ul>
-  {% elif user.role.value == "KIEROWNIK" %}
-  <ul>
-    <li><a href="/kierownik/uzytkownicy">Weryfikacja użytkowników i odblokowanie kont</a></li>
-  </ul>
-  {% else %}
-  <p>Zalogowano. Rejestr incydentów pojawi się w kolejnych etapach.</p>
+  <h1>Lista incydentów</h1>
+  <p>Tu pojawi się zbiorcza lista incydentów ze statusami (moduł 5b).</p>
+  {% if user.role.value == "KIEROWNIK" %}
+  <p class="hint">Dane kontaktowe użytkowników potwierdzasz w „Weryfikacja użytkowników”.</p>
   {% endif %}
 {% endblock %}

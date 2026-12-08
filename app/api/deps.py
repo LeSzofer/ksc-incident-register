@@ -14,17 +14,18 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Role, User, UserSession
+from app.models import Entity, Role, User, UserSession
 from app.services.sessions import CONFIRM_TIME, IDLE_TIME, active_session
 
 SESSION_COOKIE = "ksc_session"
 LOGIN_CSRF_COOKIE = "ksc_login_csrf"  # przed zalogowaniem nie ma sesji, więc token w ciasteczku
 PASSWORD_CHANGE_PATHS = {"/zmiana-hasla", "/logout", "/sesja/przedluz"}
 PIN_SETUP_PATH = "/kierownik/pin"
+ENTITY_SETUP_PATH = "/admin/podmiot"
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 templates.env.globals["ROLE_NAMES"] = {
@@ -82,6 +83,13 @@ def current_user(
     needs_pin = user.role is Role.KIEROWNIK and user.pin_hash is None  # FR-17: PIN na starcie
     if needs_pin and path not in PASSWORD_CHANGE_PATHS | {PIN_SETUP_PATH}:
         raise SetupRequired(PIN_SETUP_PATH)
+    # czysta instalacja: nazwa podmiotu na stronie logowania – Administrator wpisuje ją najpierw
+    if (
+        user.role is Role.ADMIN
+        and path not in PASSWORD_CHANGE_PATHS | {ENTITY_SETUP_PATH}
+        and object_session(session).get(Entity, 1) is None
+    ):
+        raise SetupRequired(ENTITY_SETUP_PATH)
     return user
 
 
@@ -126,6 +134,7 @@ def render(
 ):
     """Strona HTML; dla zalogowanego – dane do nagłówka, wylogowania i okna „30 + 5 min”."""
     if session is not None:
+        context.setdefault("entity", object_session(session).get(Entity, 1))
         context |= {
             "user": session.user,
             "csrf_token": session.csrf_token,

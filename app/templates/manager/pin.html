@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}PIN Kierownika – KSC Incident Register{% endblock %}
+{% block title %}PIN Kierownika – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <h1>{{ "Ustaw PIN" if first else "Zmień PIN" }}</h1>
   {% if first %}<p role="status">PIN (6 cyfr) potwierdza dane użytkowników. Ustaw go przed dalszą pracą.</p>{% endif %}
@@ -12,6 +12,6 @@
     <p><label>Nowy PIN (6 cyfr, nie same powtórzenia ani ciąg 123456)
       <input type="password" name="new_pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label></p>
     <p><label>Powtórz nowy PIN <input type="password" name="repeat_pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label></p>
-    <button type="submit">{{ "Ustaw PIN" if first else "Zmień PIN" }}</button>
+    <button type="submit" class="btn-accept">{{ "Ustaw PIN" if first else "Zmień PIN" }}</button>
   </form>
 {% endblock %}

@@ -6,11 +6,12 @@ from sqlalchemy import select
 import app.services.auth
 import app.services.users
 from app.models import AuditLog, Role, User
-from tests.web import browser, csrf_of, login, make_user, shown_password
+from tests.web import browser, csrf_of, login, make_entity, make_user, shown_password
 
 
 @pytest.fixture
 def admin_web(web, db):
+    make_entity(db)
     make_user(db, "admin", Role.ADMIN)
     login(web, "admin")
     return web

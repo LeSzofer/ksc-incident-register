@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.api.deps import SESSION_COOKIE
 from app.models import AuditLog, Role, UserSession
-from tests.web import GOOD, NOW, browser
+from tests.web import GOOD, NOW, browser, make_entity
 from tests.web import csrf_of as _csrf
 from tests.web import login as _login
 from tests.web import make_user as _user
@@ -56,7 +56,7 @@ def test_logowanie_zaklada_sesje(web, db):
     assert token not in session.token_hash  # w bazie tylko skrót
     page = web.get("/")
     assert page.status_code == 200
-    assert "Jan Kowalski (Pracownik)" in page.text
+    assert "Jan Kowalski<small>Pracownik</small>" in page.text
 
 
 def test_logowanie_bez_tokenu_formularza_odrzucone(web, db):
@@ -197,6 +197,7 @@ def test_zmiana_hasla_bledy(web, db, current, new, repeat, message):
 
 
 def test_strona_tylko_dla_roli(web_app, web, db):
+    make_entity(db)
     _user(db)
     _user(db, "admin", Role.ADMIN)
     _login(web)

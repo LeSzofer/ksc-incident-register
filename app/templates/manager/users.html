@@ -4,14 +4,13 @@
   "potwierdzono": "Dane potwierdzone.",
   "odblokowano": "Konto odblokowane – powód zapisany w dzienniku zmian.",
 } %}
-{% block title %}Weryfikacja użytkowników – KSC Incident Register{% endblock %}
+{% block title %}Weryfikacja użytkowników – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <h1>Weryfikacja użytkowników</h1>
-  <p><a href="/">Strona główna</a></p>
   {% if info in messages %}<p role="status">{{ messages[info] }}</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  <p>Sprawdź dane kontaktowe – trafią do raportów dla CSIRT (art. 12 ust. 1 pkt 2–3 UKSC) – i potwierdź je swoim PIN-em.</p>
-  <table>
+  <p class="hint">Sprawdź dane kontaktowe – trafią do raportów dla CSIRT (art. 12 ust. 1 pkt 2–3 UKSC) – i potwierdź je swoim PIN-em.</p>
+  <div class="table-wrap"><table>
     <thead>
       <tr><th>Imię i nazwisko</th><th>Rola</th><th>Telefon</th><th>E-mail</th><th>Weryfikacja</th><th>Działania</th></tr>
     </thead>
@@ -32,7 +31,7 @@
           <form method="post" action="/kierownik/uzytkownicy/{{ u.id }}/potwierdz">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label>
-            <button type="submit">{{ "Potwierdź ponownie" if u.is_verified else "Potwierdź dane" }}</button>
+            <button type="submit" class="btn-accept">{{ "Potwierdź ponownie" if u.is_verified else "Potwierdź dane" }}</button>
           </form>
           {% endif %}
           {% if u.locked_until and u.locked_until > now %}
@@ -40,12 +39,12 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <p>Zablokowane do {{ u.locked_until | local }}</p>
             <label>Powód <input name="reason" maxlength="500" required placeholder="np. osobiste stawiennictwo"></label>
-            <button type="submit">Odblokuj</button>
+            <button type="submit" class="btn-decision">Odblokuj</button>
           </form>
           {% endif %}
         </td>
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

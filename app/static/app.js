@@ -1,0 +1,102 @@
+// Interfejs (moduł 5a): motyw jasny/ciemny, menu chowane, „pokaż hasło”, data i godzina.
+// Ładowany w <head> bez defer – motyw ustawiany przed narysowaniem strony (bez mignięcia).
+(() => {
+  const root = document.documentElement;
+  const THEME_KEY = "ksc-theme";
+  const MENU_KEY = "ksc-menu-closed";
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  const saved = localStorage.getItem(THEME_KEY);
+  root.dataset.theme = saved || (systemDark.matches ? "dark" : "light");
+
+  const EYE =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>' +
+    '<circle cx="12" cy="12" r="3"/></svg>';
+
+  function setupTheme() {
+    for (const button of document.querySelectorAll(".theme-toggle")) {
+      const label = () =>
+        (button.textContent = root.dataset.theme === "dark" ? "Motyw jasny" : "Motyw ciemny");
+      label();
+      button.addEventListener("click", () => {
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        localStorage.setItem(THEME_KEY, root.dataset.theme);
+        label();
+      });
+    }
+  }
+
+  function setupMenu() {
+    const shell = document.querySelector(".shell");
+    const button = document.getElementById("menu-toggle");
+    if (!shell || !button) return;
+    const mobile = matchMedia("(max-width: 760px)");
+    if (!mobile.matches && localStorage.getItem(MENU_KEY) === "1") shell.classList.add("menu-closed");
+    const sync = () => {
+      const open = mobile.matches
+        ? shell.classList.contains("menu-open")
+        : !shell.classList.contains("menu-closed");
+      button.setAttribute("aria-expanded", String(open));
+    };
+    button.addEventListener("click", () => {
+      if (mobile.matches) {
+        shell.classList.toggle("menu-open");
+      } else {
+        const closed = shell.classList.toggle("menu-closed");
+        localStorage.setItem(MENU_KEY, closed ? "1" : "0");
+      }
+      sync();
+    });
+    sync();
+  }
+
+  // decyzja autora: hasło domyślnie ukryte, przycisk „oko” pokazuje je na żądanie
+  function setupReveal() {
+    for (const input of document.querySelectorAll('input[type="password"]')) {
+      const box = document.createElement("div");
+      box.className = "reveal";
+      input.replaceWith(box);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.innerHTML = EYE;
+      button.setAttribute("aria-label", "Pokaż hasło");
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", String(show));
+        button.setAttribute("aria-label", show ? "Ukryj hasło" : "Pokaż hasło");
+        input.focus();
+      });
+      box.append(input, button);
+    }
+    // przy wysyłce formularza hasło znowu ukryte (nie zostaje odsłonięte po błędzie)
+    document.addEventListener("submit", (event) => {
+      for (const input of event.target.querySelectorAll(".reveal input")) input.type = "password";
+    });
+  }
+
+  function setupClock() {
+    const clock = document.getElementById("clock");
+    if (!clock) return;
+    const format = new Intl.DateTimeFormat("pl-PL", {
+      timeZone: "Europe/Warsaw",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const tick = () => (clock.textContent = format.format(new Date()));
+    tick();
+    setInterval(tick, 15000);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setupTheme();
+    setupMenu();
+    setupReveal();
+    setupClock();
+  });
+})();
