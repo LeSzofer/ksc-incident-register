@@ -358,3 +358,30 @@ td form input[type="datetime-local"] { width: 12.5rem; }
 .profile h2 { scroll-margin-top: 5rem; }
 label small.hint { font-weight: 400; }
 input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity: 1; background: var(--surface-2); }
+
+/* --- ikonka (i) z wyjaśnieniem pola ----------------------------------------------------------- */
+.field-head { display: flex; align-items: center; gap: .4rem; }
+.field-head label { display: inline; }
+.field-head + input, .field-head + select, .field-head + textarea { margin-top: .3rem; }
+.info { position: relative; display: inline-flex; vertical-align: middle; }
+.info-btn {
+  display: inline-grid; place-items: center;
+  width: 1.15rem; height: 1.15rem; padding: 0;
+  font: italic 700 .75rem/1 Georgia, "Times New Roman", serif;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid var(--accent); border-radius: 50%; cursor: help;
+}
+.info-tip {
+  position: absolute; z-index: 20; left: -.5rem; bottom: calc(100% + .5rem);
+  width: max-content; max-width: min(24rem, 80vw);
+  padding: .6rem .75rem;
+  font: 400 .85rem/1.45 var(--font); font-style: normal; text-align: left; white-space: normal;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-inner);
+  box-shadow: 0 8px 24px rgb(16 32 64 / .2);
+  visibility: hidden; opacity: 0; transition: opacity .12s ease;
+}
+.info:hover .info-tip, .info:focus-within .info-tip { visibility: visible; opacity: 1; }
+th .info-tip { font-weight: 400; }
+.choice .field-head label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
+.choice input[type="checkbox"], .choice input[type="radio"] { display: inline-block; }

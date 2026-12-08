@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
 {% set messages = {
   "zapisano": "Zapisano.",
   "pin": "PIN zresetowany – Kierownik ustawi nowy przy następnym logowaniu.",
@@ -25,6 +26,7 @@
         <option value="{{ role.value }}" {{ "selected" if (form.role or "PRACOWNIK") == role }}>{{ name }}</option>
         {% endfor %}
       </select></label></p>
+    <p class="field-head">Dane kontaktowe do raportów {{ info_icon("contact_data") }}</p>
     <p><label>Imię <input name="first_name" value="{{ form.first_name or '' }}" maxlength="100" required></label></p>
     <p><label>Nazwisko <input name="last_name" value="{{ form.last_name or '' }}" maxlength="100" required></label></p>
     <p><label>Telefon służbowy <input name="phone" value="{{ form.phone or '' }}" maxlength="30" required></label></p>

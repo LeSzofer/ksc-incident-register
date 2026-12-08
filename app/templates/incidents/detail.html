@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
 {% set deadline_labels = {
   "W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony",
   "PRZEKAZANY": "przekazany", "PRZEKAZANY_PO_TERMINIE": "przekazany po terminie", "NIE_DOTYCZY": "nie dotyczy",
@@ -53,19 +54,19 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="target" value="{{ target.value }}">
       {% if backward %}
-        <label>Powód cofnięcia (wymagany)
-          <textarea name="comment" rows="2" required>{{ f.comment if f.target == "ANALIZA" else "" }}</textarea></label>
+        <span class="field-head"><label for="f-comment">Powód cofnięcia (wymagany)</label>{{ info_icon("backward") }}</span>
+          <textarea id="f-comment" name="comment" rows="2" required>{{ f.comment if f.target == "ANALIZA" else "" }}</textarea>
         <button type="submit" class="btn-fix">Cofnij do analizy</button>
       {% elif target.value == "ZAMKNIETY" %}
-        <label>Wnioski po incydencie (wymagane)
-          <textarea name="lessons_learned" rows="3" required>{{ f.lessons_learned or "" }}</textarea></label>
+        <span class="field-head"><label for="f-lessons">Wnioski po incydencie (wymagane)</label>{{ info_icon("lessons_learned") }}</span>
+          <textarea id="f-lessons" name="lessons_learned" rows="3" required>{{ f.lessons_learned or "" }}</textarea>
         <button type="submit" class="btn-decision">Zamknij incydent</button>
       {% elif target.value == "ODRZUCONY" %}
-        <label>Uzasadnienie – dlaczego to fałszywy alarm (wymagane)
-          <textarea name="rejection_reason" rows="2" required>{{ f.rejection_reason or "" }}</textarea></label>
+        <span class="field-head"><label for="f-rejection">Uzasadnienie – dlaczego to fałszywy alarm (wymagane)</label>{{ info_icon("rejection_reason") }}</span>
+          <textarea id="f-rejection" name="rejection_reason" rows="2" required>{{ f.rejection_reason or "" }}</textarea>
         {% if submitted_any %}
-        <label>Informacja przekazana CSIRT (raport już poszedł do CSIRT – art. 12 ust. 5 UKSC)
-          <textarea name="csirt_notice" rows="2" required>{{ f.csirt_notice or "" }}</textarea></label>
+        <span class="field-head"><label for="f-csirt-notice">Informacja przekazana CSIRT</label>{{ info_icon("csirt_notice") }}</span>
+          <textarea id="f-csirt-notice" name="csirt_notice" rows="2" required>{{ f.csirt_notice or "" }}</textarea>
         {% endif %}
         <button type="submit" class="btn-decision">Odrzuć jako fałszywy alarm</button>
       {% else %}
@@ -78,7 +79,7 @@
   {% endif %}
 
   {% elif tab == "analiza" %}
-  <h2>Klasyfikacja (art. 11 ust. 4 UKSC)</h2>
+  <h2>Klasyfikacja (art. 11 ust. 4 UKSC) {{ info_icon("classification") }}</h2>
   {% if assessment %}
   <dl class="facts">
     <dt>Incydent poważny</dt><dd>{{ "tak" if assessment.is_serious else "nie" }}</dd>
@@ -96,15 +97,20 @@
   {% if incident.status.value == "ANALIZA" %}
   {% set c = classify_form or {} %}
   <h2>{{ "Nowa ocena" if assessment else "Oceń incydent" }}</h2>
-  <p class="hint">Kryteria z art. 11 ust. 4 pkt 1–4 UKSC. Progi sektorowe z rozporządzenia – do uzupełnienia (FR-03); wynik oceniasz sam i uzasadniasz.</p>
+  <p class="hint">Kryteria z art. 11 ust. 4 pkt 1–4 UKSC; wynik oceniasz sam i uzasadniasz.</p>
   <form method="post" action="/incydenty/{{ incident.id }}/klasyfikacja">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <p><label>Liczba użytkowników, których dotyczy (pkt 1) <input name="affected_users" inputmode="numeric" value="{{ c.affected_users or '' }}"></label></p>
-    <p><label>Czas oddziaływania w minutach (pkt 2) <input name="impact_duration_minutes" inputmode="numeric" value="{{ c.impact_duration_minutes or '' }}"></label></p>
-    <p><label>Zasięg geograficzny (pkt 3) <input name="geographic_scope" maxlength="500" value="{{ c.geographic_scope or '' }}"></label></p>
-    <p><label>Czynniki sektorowe (pkt 4) <textarea name="sector_factors" rows="2">{{ c.sector_factors or '' }}</textarea></label></p>
+    <p><span class="field-head"><label for="f-users">Liczba użytkowników, których dotyczy</label>{{ info_icon("affected_users") }}</span>
+      <input id="f-users" name="affected_users" inputmode="numeric" value="{{ c.affected_users or '' }}"></p>
+    <p><span class="field-head"><label for="f-duration">Czas oddziaływania w minutach</label>{{ info_icon("impact_duration") }}</span>
+      <input id="f-duration" name="impact_duration_minutes" inputmode="numeric" value="{{ c.impact_duration_minutes or '' }}"></p>
+    <p><span class="field-head"><label for="f-scope">Zasięg geograficzny</label>{{ info_icon("geographic_scope") }}</span>
+      <input id="f-scope" name="geographic_scope" maxlength="500" value="{{ c.geographic_scope or '' }}"></p>
+    <p><span class="field-head"><label for="f-factors">Czynniki sektorowe</label>{{ info_icon("sector_factors") }}</span>
+      <textarea id="f-factors" name="sector_factors" rows="2">{{ c.sector_factors or '' }}</textarea></p>
     <fieldset class="choice">
       <legend>Incydent poważny?</legend>
+      <p class="field-head">Co to znaczy {{ info_icon("is_serious") }}</p>
       <label><input type="radio" name="is_serious" value="tak" {{ "checked" if c.is_serious == "tak" }} required> tak – powstaną raporty do CSIRT</label>
       <label><input type="radio" name="is_serious" value="nie" {{ "checked" if c.is_serious == "nie" }}> nie</label>
     </fieldset>
@@ -121,7 +127,7 @@
   {% if reports %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Raport</th><th>Termin</th><th>Stan</th><th>Przekazano</th><th>Nr referencyjny</th><th></th></tr></thead>
+      <thead><tr><th>Raport</th><th>Termin</th><th>Stan</th><th>Przekazano {{ info_icon("submitted") }}</th><th>Nr referencyjny</th><th></th></tr></thead>
       <tbody>
         {% for r in reports %}
         <tr>

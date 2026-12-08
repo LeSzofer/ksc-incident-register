@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
 {% set deadline_labels = {"W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
 {% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
 {% block content %}
@@ -26,7 +27,7 @@
   <div class="table-wrap">
     <table class="incidents">
       <thead>
-        <tr><th>Numer</th><th>Tytuł</th><th>Status</th><th>Wykryto</th><th>Opiekun</th><th>Najbliższy termin</th></tr>
+        <tr><th>Numer</th><th>Tytuł</th><th>Status</th><th>Wykryto</th><th>Opiekun</th><th>Najbliższy termin {{ info_icon("next_deadline") }}</th></tr>
       </thead>
       <tbody>
         {% for row in rows %}

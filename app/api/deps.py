@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app.config import get_settings
 from app.db import get_db
+from app.help_texts import HELP
 from app.models import Entity, Role, User, UserSession
 from app.services.deadlines import ReportType
 from app.services.incident_workflow import IncidentStatus
@@ -44,6 +45,7 @@ def _local_time(value: datetime | None) -> str:
 
 
 templates.env.filters["local"] = _local_time
+templates.env.globals["HELP"] = HELP  # wyjaśnienia pól – ikonka (i), szablon _info.html
 templates.env.globals["state_of"] = state_of  # kolor wiersza listy incydentów (moduł 5b)
 
 

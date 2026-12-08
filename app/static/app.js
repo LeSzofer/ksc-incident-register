@@ -93,6 +93,13 @@
     setInterval(tick, 15000);
   }
 
+  // Esc chowa wyjaśnienie (i) – zdejmuje fokus z ikonki (WCAG 1.4.13: treść da się zamknąć)
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.activeElement?.classList.contains("info-btn")) {
+      document.activeElement.blur();
+    }
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     setupTheme();
     setupMenu();

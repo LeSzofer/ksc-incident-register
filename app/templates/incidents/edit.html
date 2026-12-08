@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
 {% block title %}Edycja {{ incident.number }} – System rejestrowania incydentów{% endblock %}
 {% block content %}
   <p><a href="/incydenty/{{ incident.id }}">Wróć do incydentu</a></p>
@@ -9,21 +10,20 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required></label></p>
     <p><label>Opis <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
-    <p><label>Moment wystąpienia, jeśli znany
-      <input type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></label></p>
-    <p><label>Moment wykrycia (czas polski)
-      <input type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></label></p>
-    <p class="hint">Od momentu wykrycia liczą się terminy 24 h i 72 h. Zmienisz go tylko z powodem i tylko dopóki żaden raport nie poszedł do CSIRT.</p>
-    <p><label>Powód zmiany momentu wykrycia
-      <textarea name="reason" rows="2" placeholder="wymagany tylko przy zmianie momentu wykrycia">{{ form.reason or '' }}</textarea></label></p>
+    <p><span class="field-head"><label for="f-occurred">Moment wystąpienia, jeśli znany</label>{{ info_icon("occurred_at") }}</span>
+      <input id="f-occurred" type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></p>
+    <p><span class="field-head"><label for="f-detected">Moment wykrycia (czas polski)</label>{{ info_icon("detected_at") }}</span>
+      <input id="f-detected" type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></p>
+    <p><span class="field-head"><label for="f-reason">Powód zmiany momentu wykrycia</label>{{ info_icon("detected_change_reason") }}</span>
+      <textarea id="f-reason" name="reason" rows="2" placeholder="wymagany tylko przy zmianie momentu wykrycia">{{ form.reason or '' }}</textarea></p>
     {% if owner_editable %}
-    <p><label>Opiekun
-      <select name="owner_id">
+    <p><span class="field-head"><label for="f-owner">Opiekun</label>{{ info_icon("owner") }}</span>
+      <select id="f-owner" name="owner_id">
         {% if not form.owner_id %}<option value="">– brak –</option>{% endif %}
         {% for o in owners %}
         <option value="{{ o.id }}" {{ "selected" if form.owner_id == o.id }}>{{ o.first_name }} {{ o.last_name }} ({{ ROLE_NAMES[o.role] }})</option>
         {% endfor %}
-      </select></label></p>
+      </select></p>
     {% else %}
     <p class="hint">Opiekuna zmienia Kierownik albo obecny opiekun.</p>
     {% endif %}

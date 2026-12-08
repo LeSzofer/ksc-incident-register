@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_info.html" import info_icon %}
 {% set messages = {
   "pin": "PIN zapisany.",
   "potwierdzono": "Dane potwierdzone.",
@@ -12,7 +13,7 @@
   <p class="hint">Sprawdź dane kontaktowe – trafią do raportów dla CSIRT (art. 12 ust. 1 pkt 2–3 UKSC) – i potwierdź je swoim PIN-em.</p>
   <div class="table-wrap"><table>
     <thead>
-      <tr><th>Imię i nazwisko</th><th>Rola</th><th>Telefon</th><th>E-mail</th><th>Weryfikacja</th><th>Działania</th></tr>
+      <tr><th>Imię i nazwisko</th><th>Rola</th><th>Telefon</th><th>E-mail</th><th>Weryfikacja {{ info_icon("verification") }}</th><th>Działania</th></tr>
     </thead>
     <tbody>
       {% for u in users %}
