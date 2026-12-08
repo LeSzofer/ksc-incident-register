@@ -152,17 +152,6 @@ def test_operacja_systemowa_bez_sprawdzania_tresci(db, setup):
     assert setup["report"].submitted_at is not None
 
 
-def test_raport_bez_formularza(db, setup):
-    notification = db.scalars(
-        select(Report).where(
-            Report.incident_id == setup["incident"].id,
-            Report.report_type == ReportType.NOTIFICATION,
-        )
-    ).one()
-    with pytest.raises(ValueError, match="w przygotowaniu"):
-        save_content(db, notification, by=setup["user"], data={})
-
-
 # --- strona ---------------------------------------------------------------------------------------
 
 

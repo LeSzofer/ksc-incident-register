@@ -170,6 +170,30 @@
   <p class="hint">Raporty przekazuje się systemem z art. 46 ust. 1 UKSC; tutaj zapisujesz datę i numer referencyjny z tego systemu.</p>
   {% endif %}
 
+  {% if can_add_progress or can_add_interim %}
+  <h2>Kolejne raporty</h2>
+  <div class="status-actions">
+    {% if can_add_progress %}
+    <form method="post" action="/incydenty/{{ incident.id }}/sprawozdanie-z-postepu" class="status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="hint">Obsługa nie zakończy się w terminie sprawozdania końcowego? Wtedy w tym terminie przekazuje się sprawozdanie z postępu, a końcowe – miesiąc od zakończenia obsługi (art. 12b UKSC).</p>
+      <button type="submit" class="btn-accept">Utwórz sprawozdanie z postępu</button>
+    </form>
+    {% endif %}
+    {% if can_add_interim %}
+    {% set w = interim_form or {} %}
+    <form method="post" action="/incydenty/{{ incident.id }}/wniosek-csirt" class="status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="hint">CSIRT może zażądać sprawozdania okresowego z obsługi incydentu (art. 11 ust. 1 pkt 4b UKSC) – zapisz wniosek, powstanie raport z terminem z wniosku.</p>
+      <p><label>Wpływ wniosku CSIRT <input type="datetime-local" name="requested_at" value="{{ w.requested_at or now_input }}" max="{{ now_input }}" required></label></p>
+      <p><label>Termin z wniosku <input type="datetime-local" name="due_at" value="{{ w.due_at or '' }}" required></label></p>
+      <p><label>Czego dotyczy (opcjonalnie) <textarea name="scope" rows="2">{{ w.scope or '' }}</textarea></label></p>
+      <button type="submit" class="btn-accept">Zapisz wniosek CSIRT</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% else %}
   <h2>Statusy</h2>
   <ol class="timeline">

@@ -100,6 +100,11 @@
     }
   });
 
+  // widok do druku: przycisk „Drukuj / zapisz jako PDF” (bez skryptów w HTML – CSP)
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-print]")) window.print();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     setupTheme();
     setupMenu();

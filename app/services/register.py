@@ -25,6 +25,7 @@ from app.services.deadlines import (
     ReportType,
     deadline_status,
     initial_deadlines,
+    interim_report_deadline,
     reports_after_notification,
 )
 from app.services.incident_workflow import IncidentStatus
@@ -96,23 +97,45 @@ def _deadlines(
             entity_type, notification.submitted_at, incident.closed_at, as_of=now
         )
         deadlines |= {d.report_type: d for d in after}
-    # shortcut: sprawozdanie okresowe (termin z wniosku CSIRT) pomijane – aplikacja nie zapisuje
-    # jeszcze wniosku CSIRT; do uzupełnienia razem z formularzem wniosku (moduł 6/7)
+        has_progress = any(r.report_type is ReportType.PROGRESS for r in reports)
+        if has_progress and ReportType.PROGRESS not in deadlines:
+            # utworzone przed terminem końcowego (decyzja autora nr 8) – ten sam termin co końcowe
+            final = reports_after_notification(entity_type, notification.submitted_at)[0]
+            deadlines[ReportType.PROGRESS] = Deadline(
+                ReportType.PROGRESS, final.starts_at, final.due_at, "art. 12b ust. 1 UKSC"
+            )
     return deadlines
+
+
+def _deadline_for(
+    entity_type: EntityType, report: Report, deadlines: dict[ReportType, Deadline]
+) -> Deadline | None:
+    """Termin raportu; okresowe – z wniosku CSIRT zapisanego w treści (art. 11 ust. 1 pkt 4b)."""
+    if report.report_type is ReportType.INTERIM:
+        request = (report.content or {}).get("request")
+        if not request:
+            return None
+        return interim_report_deadline(
+            entity_type,
+            requested_at=datetime.fromisoformat(request["requested_at"]),
+            requested_due_at=datetime.fromisoformat(request["due_at"]),
+        )
+    return deadlines.get(report.report_type)
 
 
 def report_deadlines(
     entity_type: EntityType | None, incident: Incident, reports: list[Report], now: datetime
 ) -> list[ReportDeadline]:
     deadlines = _deadlines(entity_type, incident, reports, now) if entity_type else {}
+    own = {r.id: _deadline_for(entity_type, r, deadlines) if entity_type else None for r in reports}
 
     def order(report: Report):  # najpierw według terminu, raporty bez terminu na końcu
-        deadline = deadlines.get(report.report_type)
+        deadline = own[report.id]
         return (deadline is None, deadline.due_at if deadline else None, report.id)
 
     result = []
     for report in sorted(reports, key=order):
-        deadline = deadlines.get(report.report_type)
+        deadline = own[report.id]
         status = (
             deadline_status(deadline, now, report.submitted_at, report.not_applicable)
             if deadline
@@ -140,15 +163,17 @@ def next_deadline(
         first = min(initial_deadlines(entity_type, incident.detected_at), key=lambda d: d.due_at)
         name = f"Klasyfikacja – ew. {REPORT_NAMES[first.report_type].lower()}"
         return NextDeadline(name, first.due_at, deadline_status(first, now), tentative=True)
-    open_ = [
-        item
+    candidates = [
+        NextDeadline(item.name, item.deadline.due_at, item.status)
         for item in report_deadlines(entity_type, incident, reports, now)
         if item.deadline and item.report.submitted_at is None and not item.report.not_applicable
     ]
-    if not open_:
-        return None
-    item = min(open_, key=lambda i: i.deadline.due_at)
-    return NextDeadline(item.name, item.deadline.due_at, item.status)
+    progress = _deadlines(entity_type, incident, reports, now).get(ReportType.PROGRESS)
+    if progress and not any(r.report_type is ReportType.PROGRESS for r in reports):
+        # art. 12b ust. 1 – obsługa trwa po terminie końcowego, a raportu jeszcze nie utworzono
+        name = "Sprawozdanie z postępu – utwórz"
+        candidates.append(NextDeadline(name, progress.due_at, deadline_status(progress, now)))
+    return min(candidates, key=lambda d: d.due_at) if candidates else None
 
 
 def list_incidents(
