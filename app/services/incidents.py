@@ -18,6 +18,7 @@ from app.models import (
     IncidentCounter,
     Report,
     StatusTransition,
+    User,
 )
 from app.services.deadlines import WARSAW, EntityType, ReportType, to_utc
 from app.services.incident_workflow import (
@@ -208,9 +209,22 @@ def classify(
 
 
 def mark_submitted(
-    session: Session, report: Report, *, at: datetime, reference_number: str
+    session: Session,
+    report: Report,
+    *,
+    at: datetime,
+    reference_number: str,
+    by: User | None = None,
 ) -> None:
-    """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny)."""
+    """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny).
+
+    `by` – kto oznacza (strona zawsze podaje); FR-17: tylko użytkownik zweryfikowany przez
+    Kierownika. None = operacja systemowa (np. ładowanie danych demonstracyjnych).
+    """
+    if by is not None and not by.is_verified:
+        raise PermissionError(
+            "Raport może oznaczyć jako przekazany tylko użytkownik zweryfikowany przez Kierownika"
+        )
     if not reference_number or not reference_number.strip():
         raise ValueError("Podaj numer referencyjny z systemu, którym przekazano raport")
     incident = session.get(Incident, report.incident_id)

@@ -340,3 +340,15 @@ textarea {
   .facts { grid-template-columns: 1fr; gap: .1rem; }
   .facts dd { margin-bottom: .6rem; }
 }
+
+/* --- zmiana statusu, klasyfikacja, przekazanie (moduł 5d) ---------------------------------- */
+.btn-fix { background: var(--fix); color: var(--fix-text); }
+:root[data-theme="dark"] .btn-fix { color: #141414; }
+.status-actions { display: grid; gap: 1rem; max-width: 34rem; }
+.status-form { padding: 1rem; background: var(--surface-2); border-radius: var(--r-inner); }
+.status-form label { margin-bottom: .6rem; }
+.choice { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: var(--r-inner); }
+.choice legend { font-weight: 600; font-size: .9rem; }
+.choice label { display: flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
+.choice input { width: auto; margin: 0; }
+td form input[type="datetime-local"] { width: 12.5rem; }

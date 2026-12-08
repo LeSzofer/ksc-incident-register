@@ -105,8 +105,13 @@ def report_deadlines(
     entity_type: EntityType | None, incident: Incident, reports: list[Report], now: datetime
 ) -> list[ReportDeadline]:
     deadlines = _deadlines(entity_type, incident, reports, now) if entity_type else {}
+
+    def order(report: Report):  # najpierw według terminu, raporty bez terminu na końcu
+        deadline = deadlines.get(report.report_type)
+        return (deadline is None, deadline.due_at if deadline else None, report.id)
+
     result = []
-    for report in sorted(reports, key=lambda r: r.id):
+    for report in sorted(reports, key=order):
         deadline = deadlines.get(report.report_type)
         status = (
             deadline_status(deadline, now, report.submitted_at, report.not_applicable)

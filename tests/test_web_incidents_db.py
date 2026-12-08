@@ -39,7 +39,7 @@ def test_formularz_podpowiada_teraz(employee_web):
 def test_rejestracja_i_opiekun(employee_web, db):
     response = _form(employee_web, occurred_at="2026-12-04T08:30", description="Szyfrowanie plików")
     incident = db.scalars(select(Incident)).one()
-    assert response.headers["location"] == f"/incydenty/{incident.id}?nowy=1"
+    assert response.headers["location"] == f"/incydenty/{incident.id}?info=nowy"
     assert incident.number == "INC-2026-0001"
     assert db.get(User, incident.owner_id).login == "pracownik"  # opiekun = rejestrujący
     page = employee_web.get(response.headers["location"]).text
@@ -91,6 +91,7 @@ def test_zakladka_raporty_z_terminami(employee_web, db):
     page = employee_web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
     assert "Wczesne ostrzeżenie" in page and "05.12.2026 08:15" in page
     assert "Zgłoszenie" in page and "07.12.2026 08:15" in page
+    assert page.index("Wczesne ostrzeżenie") < page.index("Zgłoszenie")  # według terminu
     assert 'href="?zakladka=raporty" aria-current="page"' in page
 
 
