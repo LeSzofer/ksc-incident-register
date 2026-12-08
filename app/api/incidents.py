@@ -38,7 +38,15 @@ from app.services.incidents import (
     register_incident,
     update_incident,
 )
-from app.services.register import report_deadlines, state_of
+from app.services.register import REPORT_NAMES, report_deadlines, state_of
+from app.services.report_content import (
+    FORMS,
+    current_content,
+    eligible_people,
+    has_form,
+    missing_fields,
+    save_content,
+)
 from app.services.report_rules import CSIRT_NOTICES
 
 router = APIRouter(
@@ -146,6 +154,8 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now_input": _now_input(now),
+        "forms": {t.value for t in FORMS},
+        "missing_of": lambda r: missing_fields(r, current_content(db, r)),
         "assessment": db.scalars(
             select(ClassificationAssessment)
             .where(ClassificationAssessment.incident_id == incident.id)
@@ -315,9 +325,7 @@ def submitted_submit(
     reference_number: Annotated[str, Form()] = "",
 ):
     incident = _incident(db, incident_id)
-    report = db.get(Report, report_id)
-    if report is None or report.incident_id != incident.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nie ma takiego raportu")
+    report = _report_of(db, incident, report_id, lock=True)
     try:
         moment = _local_input(submitted_at, "Moment przekazania")
         if moment is None:
@@ -445,3 +453,79 @@ def edit_submit(
         )
     db.commit()
     return _back(incident, "podstawowe", "zapisano")
+
+
+# --- treść raportu (moduł 6b – pola wg ustawy) --------------------------------------------------
+
+
+def _report_of(db: Session, incident: Incident, report_id: int, *, lock: bool = False) -> Report:
+    """Raport incydentu albo 404. `lock` – przy zapisie: blokada wiersza do końca transakcji
+    (SELECT … FOR UPDATE), żeby zapis szkicu i oznaczenie „przekazany” nie przeplotły się."""
+    report = db.get(Report, report_id, with_for_update=lock, populate_existing=lock)
+    if report is None or report.incident_id != incident.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nie ma takiego raportu")
+    return report
+
+
+def _report_page(
+    request, db, session, incident, report, *, form=None, error=None, info="", status_code=200
+):
+    content = current_content(db, report) if has_form(report) else report.content or {}
+    if form is None:
+        form = {k: v for k, v in content.items() if isinstance(v, str)}
+        for key in ("reporter", "contact"):
+            form[key] = str((content.get(key) or {}).get("user_id") or "")
+        form["secret"] = content.get("secret") or {}
+    return render(
+        request,
+        "incidents/report.html",
+        session,
+        status_code=status_code,
+        incident=incident,
+        report=report,
+        report_name=REPORT_NAMES[report.report_type],
+        fields=FORMS.get(report.report_type, ()),
+        content=content,
+        form=form,
+        people=eligible_people(db),
+        missing=missing_fields(report, content) if has_form(report) else [],
+        editable=has_form(report) and report.submitted_at is None,
+        error=error,
+        info=info,
+    )
+
+
+@router.get("/{incident_id}/raporty/{report_id}")
+def report_page(
+    request: Request, db: Db, session: Sess, incident_id: int, report_id: int, info: str = ""
+):
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id)
+    return _report_page(request, db, session, incident, report, info=info)
+
+
+@router.post("/{incident_id}/raporty/{report_id}", dependencies=[Depends(check_csrf)])
+async def report_submit(request: Request, db: Db, session: Sess, incident_id: int, report_id: int):
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id, lock=True)
+    data = {k: str(v) for k, v in (await request.form()).items()}
+    try:
+        save_content(db, report, by=session.user, data=data)
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        report = _report_of(db, incident, report_id)
+        form = data | {"secret": {k[7:]: True for k, v in data.items() if k.startswith("secret_")}}
+        return _report_page(
+            request,
+            db,
+            session,
+            incident,
+            report,
+            form=form,
+            error=str(error),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    db.commit()
+    url = f"/incydenty/{incident.id}/raporty/{report.id}?info=zapisano"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)

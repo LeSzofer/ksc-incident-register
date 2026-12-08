@@ -385,3 +385,14 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
 th .info-tip { font-weight: 400; }
 .choice .field-head label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
 .choice input[type="checkbox"], .choice input[type="radio"] { display: inline-block; }
+
+/* --- treść raportu (moduł 6b) ------------------------------------------------------------- */
+.report-form { max-width: 46rem; }
+.report-field { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.report-field h2 { margin: 0 0 .15rem; font-size: 1rem; line-height: 1.4; }
+.report-field .hint { margin: 0 0 .6rem; }
+label.secret { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; font-weight: 500; font-size: .85rem; }
+label.secret input { width: auto; margin: 0; display: inline-block; }
+.secret-mark { color: var(--decision); font-weight: 600; font-size: .9rem; }
+small.gap { color: var(--fix-text); background: var(--fix-soft); padding: 0 .35rem; border-radius: 4px; }
+small.ok { color: var(--accept); }

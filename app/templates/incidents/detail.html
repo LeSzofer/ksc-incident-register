@@ -131,7 +131,11 @@
       <tbody>
         {% for r in reports %}
         <tr>
-          <td>{{ r.name }}</td>
+          <td><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a>
+            {% if r.report.report_type.value in forms and not r.report.submitted_at and not r.report.not_applicable %}
+              {% set gaps = missing_of(r.report) %}
+              <br><small class="{{ 'gap' if gaps else 'ok' }}">{{ "brakuje pól: " ~ gaps | length if gaps else "treść kompletna" }}</small>
+            {% endif %}</td>
           <td class="nowrap">{{ r.deadline.due_at | local if r.deadline else "–" }}</td>
           <td>
             {% if r.status %}<span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }}</span>

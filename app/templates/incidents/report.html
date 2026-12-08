@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ report_name }} – {{ incident.number }} – System rejestrowania incydentów{% endblock %}
+{% macro secret_box(field) %}
+  {% if field.secret %}
+  <label class="secret"><input type="checkbox" name="secret_{{ field.key }}" value="tak" {{ "checked" if form.secret.get(field.key) }}> tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</label>
+  {% endif %}
+{% endmacro %}
+{% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone }}, {{ p.email }}{% else %}–{% endif %}{% endmacro %}
+{% block content %}
+  <p><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Wróć do raportów incydentu</a></p>
+  <h1>{{ report_name }}</h1>
+  <p><strong>{{ incident.number }}</strong> {{ incident.title }}</p>
+  {% if info == "zapisano" %}<p role="status">Treść zapisana.</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  {% if report.submitted_at %}
+  <p role="status">Przekazany {{ report.submitted_at | local }} (nr referencyjny {{ report.reference_number }}) – treść tylko do odczytu. Nowe informacje przekazuje się w uzupełnieniu (art. 12 ust. 5 UKSC).</p>
+  {% endif %}
+
+  {% if not fields %}
+  <p>Formularz tego raportu jest w przygotowaniu.</p>
+  {% else %}
+  {% if missing and not report.submitted_at %}
+  <div role="alert">
+    <p>Do oznaczenia „przekazany” brakuje:</p>
+    <ul>{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul>
+  </div>
+  {% elif not report.submitted_at %}
+  <p role="status">Raport kompletny – można go przekazać systemem z art. 46 i oznaczyć jako przekazany.</p>
+  {% endif %}
+
+  <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for field in fields %}
+    <section class="report-field">
+      <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
+      <p class="hint">{{ field.basis }}{% if not field.required and field.kind == "textarea" %} – pole opcjonalne{% endif %}</p>
+
+      {% if field.kind == "entity" %}
+        {% set e = content.entity or {} %}
+        <dl class="facts">
+          <dt>Firma</dt><dd>{{ e.name or "–" }}</dd>
+          <dt>Numer z właściwego rejestru</dt><dd>{{ e.registry_number or "–" }}</dd>
+          <dt>Siedziba i adres</dt><dd>{{ e.address or "–" }}</dd>
+        </dl>
+        {% if editable %}<p class="hint">Z „Dane o firmie” – <a href="/podmiot">popraw tam</a>.</p>{% endif %}
+
+      {% elif field.kind == "person" %}
+        {% if editable %}
+        <label for="f-{{ field.key }}">Osoba (tylko zweryfikowani przez Kierownika)</label>
+        <select id="f-{{ field.key }}" name="{{ field.key }}">
+          <option value="">– wybierz –</option>
+          {% for u in people %}
+          <option value="{{ u.id }}" {{ "selected" if form[field.key] == u.id | string }}>{{ u.first_name }} {{ u.last_name }}, tel. {{ u.phone }}, {{ u.email }}</option>
+          {% endfor %}
+        </select>
+        {% if not people %}<p class="hint">Nikt nie jest jeszcze zweryfikowany – Kierownik potwierdza dane PIN-em („Weryfikacja użytkowników”).</p>{% endif %}
+        {% else %}
+        <p>{{ person_text(content[field.key]) }}</p>
+        {% endif %}
+
+      {% elif field.kind == "times" %}
+        {% set t = content.times or {} %}
+        <dl class="facts">
+          {# z treści raportu: przekazany – to, co wysłano; szkic – aktualne dane incydentu #}
+          <dt>Moment wystąpienia</dt><dd>{{ t.occurred_at | audit_value if t.occurred_at else "– (uzupełnij w danych incydentu)" }}</dd>
+          <dt>Moment wykrycia</dt><dd>{{ t.detected_at | audit_value }}</dd>
+        </dl>
+        {% if editable %}<p class="hint">Z danych incydentu – <a href="/incydenty/{{ incident.id }}/edycja">popraw tam</a>.</p>{% endif %}
+
+      {% elif field.kind == "choice" %}
+        {% if editable %}
+        <fieldset class="choice">
+          <legend>Odpowiedź</legend>
+          {% for value, text in field.choices.items() %}
+          <label><input type="radio" name="{{ field.key }}" value="{{ value }}" {{ "checked" if form[field.key] == value }}> {{ text }}</label>
+          {% endfor %}
+        </fieldset>
+        {% else %}
+        <p>{{ field.choices.get(content[field.key], "–") }}</p>
+        {% endif %}
+
+      {% else %}
+        {% if editable %}
+          {% if field.kind == "textarea" %}
+          <textarea name="{{ field.key }}" rows="4" aria-label="{{ field.label }}">{{ form[field.key] or "" }}</textarea>
+          {% else %}
+          <input name="{{ field.key }}" value="{{ form[field.key] or '' }}" maxlength="500" aria-label="{{ field.label }}">
+          {% endif %}
+          {{ secret_box(field) }}
+        {% else %}
+          <p class="text">{{ content[field.key] or "–" }}</p>
+          {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</p>{% endif %}
+        {% endif %}
+      {% endif %}
+    </section>
+    {% endfor %}
+    {% if editable %}<button type="submit" class="btn-accept">Zapisz treść</button>{% endif %}
+  </form>
+  {% endif %}
+{% endblock %}

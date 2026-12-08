@@ -28,6 +28,7 @@ from app.services.incident_workflow import (
     TransitionRequest,
     validate_transition,
 )
+from app.services.report_content import finalize_before_submit
 from app.services.report_rules import CSIRT_NOTICES, ReportState, can_submit, transition_effects
 
 _SINGLE_EXEMPT = (ReportType.INTERIM, ReportType.SUPPLEMENT)  # tych może być wiele
@@ -220,7 +221,8 @@ def mark_submitted(
     """Oznacza raport jako przekazany przez system z art. 46 ust. 1 UKSC (numer referencyjny).
 
     `by` – kto oznacza (strona zawsze podaje); FR-17: tylko użytkownik zweryfikowany przez
-    Kierownika. None = operacja systemowa (np. ładowanie danych demonstracyjnych).
+    Kierownika. None = operacja systemowa (np. ładowanie danych demonstracyjnych) – wtedy bez
+    sprawdzania kompletności treści (dane demo nie mają treści raportów).
     """
     if by is not None and not by.is_verified:
         raise PermissionError(
@@ -246,6 +248,8 @@ def mark_submitted(
     if report.report_type is ReportType.SUPPLEMENT:
         notices = [r for r in reports if r.report_type in CSIRT_NOTICES and r.submitted_at]
         report.parent_report_id = max(notices, key=lambda r: r.submitted_at).id
+    if by is not None:  # osoba w aplikacji: aktualne dane + kompletność (FR-07, moduł 6b)
+        finalize_before_submit(session, report)
     report.submitted_at = moment
     report.reference_number = reference_number.strip()
     # po zgłoszeniu biegnie miesiąc na sprawozdanie końcowe (art. 11 ust. 1 pkt 4c) – poza art. 12c

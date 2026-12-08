@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.models import Incident, Report
+from app.models import Entity, Incident, Report, User
 from app.services.deadlines import ReportType
 from app.services.incident_workflow import IncidentStatus as S
 from app.services.incidents import mark_submitted, register_incident
@@ -57,13 +57,24 @@ def test_cala_sciezka_obslugi(web_user, db, incident):
     assert incident.status is S.SKLASYFIKOWANY and incident.is_serious
 
     early = _report(db, incident, ReportType.EARLY_WARNING)
-    response = _post(
-        web_user,
-        incident,
-        f"raporty/{early.id}/przekazany",
-        submitted_at="2026-12-04T10:00",
-        reference_number="EW-2026-001",
-    )
+    submit = {"submitted_at": "2026-12-04T10:00", "reference_number": "EW-2026-001"}
+    response = _post(web_user, incident, f"raporty/{early.id}/przekazany", **submit)
+    assert response.status_code == 400 and "Raport niekompletny" in response.text  # FR-07
+
+    # treść wczesnego ostrzeżenia (art. 12 ust. 1) – dane podmiotu, wystąpienie, osoby, odpowiedzi
+    db.get(Entity, 1).registry_number = "KRS 0000123456"
+    incident.occurred_at = DETECTED - timedelta(minutes=30)
+    db.flush()
+    pracownik = db.scalars(select(User).where(User.login == "pracownik")).one()
+    content = {
+        "reporter": str(pracownik.id),
+        "contact": str(pracownik.id),
+        "duration": "trwa",
+        "unlawful": "nie_mozna",
+        "other_states": "nie",
+    }
+    assert _post(web_user, incident, f"raporty/{early.id}", **content).status_code == 303
+    response = _post(web_user, incident, f"raporty/{early.id}/przekazany", **submit)
     assert response.headers["location"].endswith("info=przekazany")
     assert early.reference_number == "EW-2026-001"
 
