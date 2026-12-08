@@ -41,11 +41,17 @@ from app.services.incidents import (
 from app.services.register import REPORT_NAMES, report_deadlines, state_of
 from app.services.report_content import (
     FORMS,
+    add_interim_request,
+    add_progress_report,
+    can_add_interim,
+    can_add_progress,
     current_content,
     eligible_people,
+    fields_for,
     has_form,
     missing_fields,
     save_content,
+    suggestions,
 )
 from app.services.report_rules import CSIRT_NOTICES
 
@@ -155,7 +161,9 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now_input": _now_input(now),
         "forms": {t.value for t in FORMS},
-        "missing_of": lambda r: missing_fields(r, current_content(db, r)),
+        "missing_of": lambda r: missing_fields(r, current_content(db, r), fields_for(db, r)),
+        "can_add_progress": can_add_progress(db, incident),
+        "can_add_interim": can_add_interim(db, incident),
         "assessment": db.scalars(
             select(ClassificationAssessment)
             .where(ClassificationAssessment.incident_id == incident.id)
@@ -476,6 +484,9 @@ def _report_page(
         for key in ("reporter", "contact"):
             form[key] = str((content.get(key) or {}).get("user_id") or "")
         form["secret"] = content.get("secret") or {}
+        for key, value in suggestions(db, report).items():
+            if not form.get(key):  # podpowiedź tylko do pustego pola
+                form[key] = value
     return render(
         request,
         "incidents/report.html",
@@ -484,11 +495,11 @@ def _report_page(
         incident=incident,
         report=report,
         report_name=REPORT_NAMES[report.report_type],
-        fields=FORMS.get(report.report_type, ()),
+        fields=fields_for(db, report),
         content=content,
         form=form,
         people=eligible_people(db),
-        missing=missing_fields(report, content) if has_form(report) else [],
+        missing=missing_fields(report, content, fields_for(db, report)) if has_form(report) else [],
         editable=has_form(report) and report.submitted_at is None,
         error=error,
         info=info,
@@ -529,3 +540,89 @@ async def report_submit(request: Request, db: Db, session: Sess, incident_id: in
     db.commit()
     url = f"/incydenty/{incident.id}/raporty/{report.id}?info=zapisano"
     return RedirectResponse(url, status.HTTP_303_SEE_OTHER)
+
+
+# --- wniosek CSIRT, sprawozdanie z postępu, wydruk (moduł 6c; decyzje autora nr 8–9) -----------
+
+
+@router.post("/{incident_id}/wniosek-csirt", dependencies=[Depends(check_csrf)])
+def interim_request_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    requested_at: Annotated[str, Form()],
+    due_at: Annotated[str, Form()],
+    scope: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id)
+    try:
+        requested, due = _local_input(requested_at, "Wpływ wniosku"), _local_input(due_at, "Termin")
+        if requested is None or due is None:
+            raise ValueError("Podaj datę wpływu wniosku i termin z wniosku")
+        report = add_interim_request(
+            db, incident, by=session.user, now=now, requested_at=requested, due_at=due, scope=scope
+        )
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        form = {"requested_at": requested_at, "due_at": due_at, "scope": scope}
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "raporty",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            interim_form=form,
+        )
+    db.commit()
+    url = f"/incydenty/{incident.id}/raporty/{report.id}?info=utworzono"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{incident_id}/sprawozdanie-z-postepu", dependencies=[Depends(check_csrf)])
+def progress_submit(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
+    incident = _incident(db, incident_id)
+    try:
+        report = add_progress_report(db, incident, by=session.user)
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "raporty",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+        )
+    db.commit()
+    url = f"/incydenty/{incident.id}/raporty/{report.id}?info=utworzono"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/{incident_id}/raporty/{report_id}/druk")
+def report_print(request: Request, db: Db, session: Sess, incident_id: int, report_id: int):
+    """Widok do druku / zapisu jako PDF z przeglądarki (FR-08, decyzja autora nr 2) –
+    pola w brzmieniu ustawy, oznaczenie tajemnic widoczne (FR-11, art. 12 ust. 8)."""
+    incident = _incident(db, incident_id)
+    report = _report_of(db, incident, report_id)
+    fields = fields_for(db, report)
+    content = current_content(db, report)
+    return render(
+        request,
+        "incidents/report_print.html",
+        session,
+        incident=incident,
+        report=report,
+        report_name=REPORT_NAMES[report.report_type],
+        fields=fields,
+        content=content,
+        missing=missing_fields(report, content, fields),
+    )

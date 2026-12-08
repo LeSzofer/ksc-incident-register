@@ -11,6 +11,8 @@
   <h1>{{ report_name }}</h1>
   <p><strong>{{ incident.number }}</strong> {{ incident.title }}</p>
   {% if info == "zapisano" %}<p role="status">Treść zapisana.</p>{% endif %}
+  {% if info == "utworzono" %}<p role="status">Raport utworzony – uzupełnij treść.</p>{% endif %}
+  {% if fields %}<p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/druk">Widok do druku / PDF</a></p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 
   {% if report.submitted_at %}
@@ -34,7 +36,7 @@
     {% for field in fields %}
     <section class="report-field">
       <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
-      <p class="hint">{{ field.basis }}{% if not field.required and field.kind == "textarea" %} – pole opcjonalne{% endif %}</p>
+      <p class="hint">{{ field.basis }}{% if field.required_if %} – wymagane, gdy wyżej zaznaczono „tak”{% elif not field.required and field.kind in ("text", "textarea") %} – pole opcjonalne{% endif %}</p>
 
       {% if field.kind == "entity" %}
         {% set e = content.entity or {} %}
@@ -67,6 +69,34 @@
           <dt>Moment wykrycia</dt><dd>{{ t.detected_at | audit_value }}</dd>
         </dl>
         {% if editable %}<p class="hint">Z danych incydentu – <a href="/incydenty/{{ incident.id }}/edycja">popraw tam</a>.</p>{% endif %}
+
+      {% elif field.kind == "changes" %}
+        {% set changes = content.changes or [] %}
+        {% if changes %}
+        <p>Zmiany od przekazanego wczesnego ostrzeżenia (wykryte automatycznie):</p>
+        <ul>{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="hint">Brak zmian danych z ust. 1 od przekazanego wczesnego ostrzeżenia (albo nie było wczesnego ostrzeżenia).</p>
+        {% endif %}
+        {% if editable %}
+        <textarea name="changes_note" rows="3" aria-label="Uwagi do aktualizacji">{{ form.changes_note or "" }}</textarea>
+        {{ secret_box(field) }}
+        {% elif content.changes_note %}
+        <p class="text">{{ content.changes_note }}</p>
+        {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</p>{% endif %}
+        {% endif %}
+
+      {% elif field.kind == "request" %}
+        {% set rq = content.request or {} %}
+        <dl class="facts">
+          <dt>Wpływ wniosku</dt><dd>{{ rq.requested_at | audit_value }}</dd>
+          <dt>Termin z wniosku</dt><dd>{{ rq.due_at | audit_value }}</dd>
+          <dt>Czego dotyczy</dt><dd class="text">{{ rq.scope or "–" }}</dd>
+        </dl>
+
+      {% elif field.kind == "parent" %}
+        {% set pr = content.parent %}
+        <p>{% if pr %}{{ pr.report_type | audit_value }}{% if pr.reference_number %} (nr referencyjny {{ pr.reference_number }}){% endif %}{% if not report.submitted_at %} – ostatni przekazany raport{% endif %}{% else %}–{% endif %}</p>
 
       {% elif field.kind == "choice" %}
         {% if editable %}

@@ -396,3 +396,21 @@ label.secret input { width: auto; margin: 0; display: inline-block; }
 .secret-mark { color: var(--decision); font-weight: 600; font-size: .9rem; }
 small.gap { color: var(--fix-text); background: var(--fix-soft); padding: 0 .35rem; border-radius: 4px; }
 small.ok { color: var(--accept); }
+
+/* --- widok do druku / PDF (moduł 6c, FR-08) --------------------------------------------------- */
+.print-page { max-width: 48rem; margin: 0 auto; padding: 2rem 1.5rem; background: var(--surface); }
+.print-page header { border-bottom: 2px solid var(--text); margin-bottom: 1rem; }
+.print-page h1 { margin: .2rem 0; }
+.print-page .print-meta { margin: .2rem 0 .8rem; color: var(--muted); }
+.print-field { padding: .6rem 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.print-field h2 { font-size: .95rem; margin: 0; }
+.print-field .basis { font-size: .8rem; color: var(--muted); margin: 0 0 .3rem; }
+.print-secret { display: inline-block; margin-top: .3rem; padding: .05rem .4rem; border: 1.5px solid var(--decision); color: var(--decision); font-weight: 700; font-size: .8rem; }
+.print-actions { display: flex; gap: .75rem; margin-bottom: 1.25rem; }
+@media print {
+  body { background: #fff; color: #000; }
+  .print-actions, .no-print { display: none !important; }
+  .print-page { padding: 0; max-width: none; }
+  .print-secret { color: #000; border-color: #000; }
+  a { color: #000; text-decoration: none; }
+}

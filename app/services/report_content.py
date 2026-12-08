@@ -1,21 +1,26 @@
-"""Treść raportów do CSIRT – pola wg ustawy (FR-07, FR-11; moduł 6b1: wczesne ostrzeżenie).
+"""Treść raportów do CSIRT – pola wg ustawy (FR-07, FR-11; moduły 6b1, 6b2, 6c).
 
-Źródło pól: art. 12 ust. 1 i 2 UKSC (tekst ujednolicony, stan 9.11.2026) – nazwy pól to brzmienie
-ustawy. Decyzje autora (KSC-notatki/DECYZJE-MODUL6.md, 4–7):
-- treść przekazanego raportu jest tylko do odczytu (zmiany – uzupełnienie, art. 12 ust. 5),
-- brak pól obowiązkowych blokuje oznaczenie „przekazany” (pola opcjonalne nie),
-- przy polach tekstowych można oznaczyć tajemnicę prawnie chronioną (art. 12 ust. 8).
-Dane podmiotu, osób i momentów są brane z „Danych o firmie”, kont (tylko zweryfikowani – FR-17)
-i incydentu – odświeżane przy zapisie i przy oznaczeniu „przekazany”.
+Źródło pól (tekst ujednolicony UKSC, stan 9.11.2026) – nazwy pól to brzmienie ustawy:
+- wczesne ostrzeżenie – art. 12 ust. 1 i 2, zgłoszenie – art. 12 ust. 3 i 4, końcowe – art. 12a,
+- okresowe (art. 11 ust. 1 pkt 4b), z postępu (art. 12b ust. 1), uzupełnienie (art. 12 ust. 5) –
+  ustawa nie podaje listy pól: założenie projektu (decyzja autora nr 1, DECYZJE-MODUL6.md).
+Decyzje autora (4–10): przekazany – tylko do odczytu; niekompletny – blokada „przekazany”;
+tajemnice oznaczane przy polach tekstowych (art. 12 ust. 8); podmiot ważny publiczny – zgłoszenie
+z danymi z ust. 1 (art. 12c, interpretacja); pkt 5 zgłoszenia – zmiany wykrywane automatycznie.
+Dane podmiotu, osób i momentów – z „Danych o firmie”, kont (tylko zweryfikowani – FR-17)
+i incydentu, odświeżane przy zapisie i przy oznaczeniu „przekazany”.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Entity, Incident, Report, Role, User
-from app.services.deadlines import ReportType
+from app.config import get_settings
+from app.models import ClassificationAssessment, Entity, Incident, Report, Role, User
+from app.services.deadlines import EntityType, ReportType, interim_report_deadline, to_utc
+from app.services.incident_workflow import IncidentStatus
 
 UNLAWFUL_CHOICES = {
     "tak": "tak",
@@ -23,82 +28,86 @@ UNLAWFUL_CHOICES = {
     "nie_mozna": "nie jest możliwe dokonanie takiej oceny",
 }
 YES_NO = {"tak": "tak", "nie": "nie"}
+ASSUMPTION = "założenie projektu – ustawa nie określa treści"
+MAX_TEXT = 10_000  # na pole – baza i dziennik nie przyjmą wklejonych megabajtów logów
 
 
 @dataclass(frozen=True)
 class Field:
     key: str
-    label: str  # brzmienie przepisu
+    label: str  # brzmienie przepisu (albo opis założenia projektu)
     basis: str
-    kind: str  # entity | person | times | text | textarea | choice
+    # entity | person | times | text | textarea | choice | changes | request | parent
+    kind: str
     required: bool = True
     choices: dict | None = None
     secret: bool = False  # można oznaczyć tajemnicę (art. 12 ust. 8)
+    required_if: tuple[str, str] | None = None  # wymagane, gdy inne pole ma daną wartość
 
 
-EARLY_WARNING = (
+def _ew(pkt: str) -> str:
+    return f"art. 12 ust. 1 pkt {pkt} UKSC"
+
+
+EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu podmiotu z art. 12c
     Field(
         "entity",
-        "dane podmiotu zgłaszającego, w tym firmę przedsiębiorcy, numer z właściwego rejestru, "
-        "siedzibę i adres",
-        "art. 12 ust. 1 pkt 1 UKSC",
+        "dane podmiotu zgłaszającego, w tym firmę przedsiębiorcy, numer z właściwego "
+        "rejestru, siedzibę i adres",
+        _ew("1"),
         "entity",
     ),
     Field(
         "reporter",
-        "imię i nazwisko, numer telefonu służbowego oraz adres służbowej poczty elektronicznej "
-        "osoby dokonującej zgłoszenia",
-        "art. 12 ust. 1 pkt 2 UKSC",
+        "imię i nazwisko, numer telefonu służbowego oraz adres służbowej poczty "
+        "elektronicznej osoby dokonującej zgłoszenia",
+        _ew("2"),
         "person",
     ),
     Field(
         "contact",
-        "imię i nazwisko, numer telefonu służbowego oraz adres służbowej poczty elektronicznej "
-        "osoby uprawnionej do składania wyjaśnień dotyczących zgłaszanych informacji",
-        "art. 12 ust. 1 pkt 3 UKSC",
+        "imię i nazwisko, numer telefonu służbowego oraz adres służbowej poczty "
+        "elektronicznej osoby uprawnionej do składania wyjaśnień dotyczących zgłaszanych "
+        "informacji",
+        _ew("3"),
         "person",
     ),
     Field(
-        "times",
-        "wskazanie momentu wystąpienia i wykrycia incydentu poważnego",
-        "art. 12 ust. 1 pkt 4 UKSC",
-        "times",
+        "times", "wskazanie momentu wystąpienia i wykrycia incydentu poważnego", _ew("4"), "times"
     ),
-    Field(
-        "duration",
-        "czas jego trwania",
-        "art. 12 ust. 1 pkt 4 UKSC",
-        "text",
-        secret=True,
-    ),
+    Field("duration", "czas jego trwania", _ew("4"), "text", secret=True),
     Field(
         "unlawful",
-        "wskazanie, czy incydent poważny został wywołany działaniem bezprawnym lub działaniem "
-        "w złej wierze, jeżeli możliwe jest dokonanie takiej oceny",
-        "art. 12 ust. 1 pkt 5 UKSC",
+        "wskazanie, czy incydent poważny został wywołany działaniem bezprawnym lub "
+        "działaniem w złej wierze, jeżeli możliwe jest dokonanie takiej oceny",
+        _ew("5"),
         "choice",
         choices=UNLAWFUL_CHOICES,
     ),
     Field(
         "other_states",
         "określenie, czy incydent dotyczy innych państw członkowskich Unii Europejskiej",
-        "art. 12 ust. 1 pkt 6 UKSC",
+        _ew("6"),
         "choice",
         choices=YES_NO,
     ),
     Field(
         "other_states_list",
-        "których państw członkowskich dotyczy (gdy „tak”)",
-        "art. 12 ust. 1 pkt 6 UKSC",
+        "których państw członkowskich dotyczy",
+        _ew("6"),
         "text",
-        required=False,  # wymagane tylko przy „tak” – sprawdza missing_fields
+        required=False,
         secret=True,
+        required_if=("other_states", "tak"),
     ),
+)
+EARLY_WARNING = (
+    *EW_DATA,
     Field(
         "support_request",
-        "wniosek o wskazanie wytycznych dotyczących możliwych do wdrożenia środków "
-        "ograniczających skutki incydentu poważnego lub o dodatkowe wsparcie techniczne przy "
-        "obsłudze incydentu (opcjonalnie)",
+        "wniosek o wskazanie wytycznych dotyczących możliwych do wdrożenia "
+        "środków ograniczających skutki incydentu poważnego lub o dodatkowe wsparcie techniczne "
+        "przy obsłudze incydentu (opcjonalnie)",
         "art. 12 ust. 2 UKSC",
         "textarea",
         required=False,
@@ -106,8 +115,175 @@ EARLY_WARNING = (
     ),
 )
 
-# shortcut: zgłoszenie i sprawozdanie końcowe – porcja 6b2; okresowe, z postępu, uzupełnienie – 6c
-FORMS: dict[ReportType, tuple[Field, ...]] = {ReportType.EARLY_WARNING: EARLY_WARNING}
+
+def _n(pkt: str) -> str:
+    return f"art. 12 ust. 3 pkt {pkt} UKSC"
+
+
+NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
+    Field(
+        "service",
+        "wskazanie usługi zgłaszającego, na którą incydent poważny miał wpływ",
+        _n("1 lit. a"),
+        "text",
+        secret=True,
+    ),
+    Field(
+        "users",
+        "liczbę użytkowników usługi, na których incydent poważny miał wpływ",
+        _n("1 lit. b"),
+        "text",
+        secret=True,
+    ),
+    Field(
+        "scope",
+        "zasięg geograficzny obszaru, którego dotyczy incydent poważny",
+        _n("1 lit. c"),
+        "text",
+        secret=True,
+    ),
+    Field(
+        "others_impact",
+        "wpływ incydentu poważnego na świadczenie usługi przez inne podmioty",
+        _n("1 lit. d"),
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "causes",
+        "opis przyczyn tego incydentu, sposób jego przebiegu oraz prawdopodobne "
+        "skutki oddziaływania na systemy informacyjne lub świadczone usługi",
+        _n("2"),
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "preventive",
+        "informacje o podjętych działaniach zapobiegawczych",
+        _n("3"),
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "corrective",
+        "informacje o podjętych działaniach naprawczych",
+        _n("4"),
+        "textarea",
+        secret=True,
+    ),
+)
+NOTIFICATION_UPDATE = Field(
+    "changes",
+    "aktualizację informacji, o których mowa w ust. 1, jeżeli nastąpiła ich zmiana",
+    _n("5"),
+    "changes",
+    required=False,
+    secret=True,
+)
+NOTIFICATION_OTHER = Field(
+    "other_info",
+    "inne istotne informacje związane z przebiegiem incydentu poważnego lub "
+    "podjętymi działaniami (opcjonalnie)",
+    "art. 12 ust. 4 UKSC",
+    "textarea",
+    required=False,
+    secret=True,
+)
+FINAL = (
+    Field(
+        "description",
+        "szczegółowy opis incydentu poważnego, w tym spowodowane zakłócenia i szkody",
+        "art. 12a pkt 1 UKSC",
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "threat",
+        "rodzaj zagrożenia lub przyczynę, która prawdopodobnie była źródłem incydentu",
+        "art. 12a pkt 2 UKSC",
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "measures",
+        "zastosowane i wdrażane środki ograniczające ryzyko",
+        "art. 12a pkt 3 UKSC",
+        "textarea",
+        secret=True,
+    ),
+    Field(
+        "cross_border",
+        "transgraniczne skutki incydentu – czy wystąpiły",
+        "art. 12a pkt 4 UKSC",
+        "choice",
+        choices=YES_NO,
+    ),
+    Field(
+        "cross_border_desc",
+        "transgraniczne skutki incydentu, jeżeli wystąpiły",
+        "art. 12a pkt 4 UKSC",
+        "textarea",
+        required=False,
+        secret=True,
+        required_if=("cross_border", "tak"),
+    ),
+)
+_STATUS_FIELDS = (  # decyzja autora nr 1 – okresowe i z postępu
+    Field("status_now", "aktualny stan obsługi incydentu", ASSUMPTION, "textarea", secret=True),
+    Field("actions", "podjęte działania", ASSUMPTION, "textarea", secret=True),
+    Field("expected_end", "przewidywany termin zakończenia obsługi", ASSUMPTION, "text"),
+)
+INTERIM = (
+    Field(
+        "request",
+        "wniosek CSIRT o sprawozdanie okresowe",
+        "art. 11 ust. 1 pkt 4b UKSC",
+        "request",
+        required=False,
+    ),
+    *_STATUS_FIELDS,
+)
+PROGRESS = _STATUS_FIELDS
+SUPPLEMENT = (
+    Field(
+        "parent",
+        "którego raportu dotyczy uzupełnienie",
+        "art. 12 ust. 5 UKSC",
+        "parent",
+        required=False,
+    ),
+    Field(
+        "supplement_text",
+        "informacje uzupełniające",
+        "art. 12 ust. 5 UKSC",
+        "textarea",
+        secret=True,
+    ),
+)
+FORMS: dict[ReportType, tuple[Field, ...]] = {
+    ReportType.EARLY_WARNING: EARLY_WARNING,
+    ReportType.NOTIFICATION: (*NOTIFICATION_IMPACT, NOTIFICATION_UPDATE, NOTIFICATION_OTHER),
+    ReportType.FINAL: FINAL,
+    ReportType.INTERIM: INTERIM,
+    ReportType.PROGRESS: PROGRESS,
+    ReportType.SUPPLEMENT: SUPPLEMENT,
+}
+# decyzja autora nr 7 (art. 12c): bez wczesnego ostrzeżenia zgłoszenie podaje też dane z ust. 1
+NOTIFICATION_PUBLIC = (*EW_DATA, *NOTIFICATION_IMPACT, NOTIFICATION_OTHER)
+_KEPT = ("request",)  # dane ustalone poza formularzem – zapis treści ich nie kasuje
+
+
+def _entity_type(db: Session) -> EntityType | None:
+    entity = db.get(Entity, 1)
+    return entity.entity_type if entity else None
+
+
+def fields_for(db: Session, report: Report) -> tuple[Field, ...]:
+    if report.report_type is ReportType.NOTIFICATION and _entity_type(db) is (
+        EntityType.WAZNY_PUBLICZNY
+    ):
+        return NOTIFICATION_PUBLIC
+    return FORMS.get(report.report_type, ())
 
 
 def has_form(report: Report) -> bool:
@@ -137,23 +313,112 @@ def _person(db: Session, user_id) -> dict | None:
     }
 
 
-def refresh(db: Session, report: Report, content: dict) -> dict:
-    """Aktualne dane podmiotu, osób i momentów (to, co pójdzie do CSIRT)."""
+def _entity_data(db: Session) -> dict:
     entity = db.get(Entity, 1)
-    incident = db.get(Incident, report.incident_id)
-    content = dict(content)
-    content["entity"] = {
+    return {
         "name": entity.name if entity else None,
         "registry_number": entity.registry_number if entity else None,
         "address": entity.address if entity else None,
     }
-    for key in ("reporter", "contact"):
-        current = content.get(key) or {}
-        content[key] = _person(db, current.get("user_id"))
-    content["times"] = {
+
+
+def _times(incident: Incident) -> dict:
+    return {
         "occurred_at": incident.occurred_at.isoformat() if incident.occurred_at else None,
         "detected_at": incident.detected_at.isoformat(),
     }
+
+
+def _changes_since_early_warning(db: Session, report: Report) -> list[str]:
+    """Art. 12 ust. 3 pkt 5 – co z danych z ust. 1 zmieniło się od przekazanego wczesnego
+    ostrzeżenia (decyzja autora nr 10). Brak przekazanego wczesnego ostrzeżenia – brak listy."""
+    early = db.scalars(
+        select(Report).where(
+            Report.incident_id == report.incident_id,
+            Report.report_type == ReportType.EARLY_WARNING,
+            Report.submitted_at.is_not(None),
+        )
+    ).first()
+    if early is None:
+        return []
+    sent = early.content or {}
+    changes = []
+    labels = {
+        "name": "firma",
+        "registry_number": "numer z właściwego rejestru",
+        "address": "siedziba i adres",
+    }
+    now_entity = _entity_data(db)
+    for key, label in labels.items():
+        before = (sent.get("entity") or {}).get(key)
+        if before != now_entity[key]:
+            changes.append(f"{label}: {before or '–'} → {now_entity[key] or '–'}")
+    for key, label in (
+        ("reporter", "osoba dokonująca zgłoszenia"),
+        ("contact", "osoba uprawniona do składania wyjaśnień"),
+    ):
+        before = sent.get(key) or {}
+        now = _person(db, before.get("user_id")) or {}
+        for attr, attr_label in (
+            ("name", "imię i nazwisko"),
+            ("phone", "telefon"),
+            ("email", "e-mail"),
+        ):
+            if before.get(attr) != now.get(attr):
+                changes.append(
+                    f"{label} – {attr_label}: {before.get(attr) or '–'} → {now.get(attr) or '–'}"
+                )
+    incident = db.get(Incident, report.incident_id)
+    now_times = _times(incident)
+    for key, label in (("occurred_at", "moment wystąpienia"), ("detected_at", "moment wykrycia")):
+        before = (sent.get("times") or {}).get(key)
+        if before != now_times[key]:
+            changes.append(f"{label}: {_fmt(before)} → {_fmt(now_times[key])}")
+    return changes
+
+
+def _fmt(iso: str | None) -> str:
+    if not iso:
+        return "–"
+    return datetime.fromisoformat(iso).astimezone(get_settings().tz).strftime("%d.%m.%Y %H:%M")
+
+
+def refresh(db: Session, report: Report, content: dict) -> dict:
+    """Aktualne dane z aplikacji – tylko dla pól, które raport ma (to, co pójdzie do CSIRT)."""
+    content = dict(content)
+    kinds = {f.kind: f for f in fields_for(db, report)}
+    incident = db.get(Incident, report.incident_id)
+    if "entity" in kinds:
+        content["entity"] = _entity_data(db)
+    for field in fields_for(db, report):
+        if field.kind == "person":
+            content[field.key] = _person(db, (content.get(field.key) or {}).get("user_id"))
+    if "times" in kinds:
+        content["times"] = _times(incident)
+    if "changes" in kinds:
+        content["changes"] = _changes_since_early_warning(db, report)
+    if "parent" in kinds:
+        # przed przekazaniem – przewidywany: ostatni przekazany raport (jak w mark_submitted)
+        parent = (
+            db.get(Report, report.parent_report_id)
+            if report.parent_report_id
+            else (
+                db.scalars(
+                    select(Report)
+                    .where(
+                        Report.incident_id == report.incident_id,
+                        Report.report_type.in_([ReportType.EARLY_WARNING, ReportType.NOTIFICATION]),
+                        Report.submitted_at.is_not(None),
+                    )
+                    .order_by(Report.submitted_at.desc())
+                ).first()
+            )
+        )
+        content["parent"] = (
+            {"report_type": parent.report_type.value, "reference_number": parent.reference_number}
+            if parent
+            else None
+        )
     return content
 
 
@@ -161,15 +426,37 @@ def current_content(db: Session, report: Report) -> dict:
     """Treść do pokazania: przekazany – zamrożona; szkic – z aktualnymi danymi podmiotu, osób,
     momentów (bez zapisu), żeby ekran i kompletność nie zależały od tego, czy szkic zapisano."""
     content = report.content or {}
-    return content if report.submitted_at is not None else refresh(db, report, content)
+    if report.submitted_at is not None:
+        return content
+    return refresh(db, report, content)
 
 
-def missing_fields(report: Report, content: dict | None = None) -> list[str]:
+def suggestions(db: Session, report: Report) -> dict[str, str]:
+    """Podpowiedzi do pustych pól szkicu (tylko wartości w formularzu – liczy się to, co zapisano):
+    zgłoszenie – liczba użytkowników i zasięg z oceny klasyfikacji (art. 11 ust. 4 pkt 1 i 3)."""
+    if report.report_type is not ReportType.NOTIFICATION or report.submitted_at is not None:
+        return {}
+    assessment = db.scalars(
+        select(ClassificationAssessment)
+        .where(ClassificationAssessment.incident_id == report.incident_id)
+        .order_by(ClassificationAssessment.id.desc())
+    ).first()
+    if assessment is None:
+        return {}
+    hints = {"users": assessment.affected_users, "scope": assessment.geographic_scope}
+    return {k: str(v) for k, v in hints.items() if v not in (None, "")}
+
+
+def missing_fields(
+    report: Report, content: dict | None = None, fields: tuple[Field, ...] | None = None
+) -> list[str]:
     """Braki pól obowiązkowych (puste przy raporcie bez formularza)."""
     if content is None:
         content = report.content or {}
+    if fields is None:
+        fields = FORMS.get(report.report_type, ())
     missing = []
-    for field in FORMS.get(report.report_type, ()):
+    for field in fields:
         value = content.get(field.key)
         if field.kind == "entity":
             labels = {
@@ -188,11 +475,13 @@ def missing_fields(report: Report, content: dict | None = None) -> list[str]:
         elif field.kind == "times":
             if not (value or {}).get("occurred_at"):
                 missing.append(f"{field.basis}: moment wystąpienia (uzupełnij w danych incydentu)")
+        elif field.kind in ("changes", "request", "parent"):
+            continue  # wyliczane albo ustalone poza formularzem
         elif field.required and not value:
             missing.append(f"{field.basis}: {field.label}")
-    if report.report_type is ReportType.EARLY_WARNING and content.get("other_states") == "tak":
-        if not content.get("other_states_list"):
-            missing.append("art. 12 ust. 1 pkt 6 UKSC: których państw członkowskich dotyczy")
+        elif field.required_if and content.get(field.required_if[0]) == field.required_if[1]:
+            if not value:
+                missing.append(f"{field.basis}: {field.label}")
     return missing
 
 
@@ -205,11 +494,12 @@ def save_content(db: Session, report: Report, *, by: User, data: dict[str, str])
         )
     if by.role not in (Role.KIEROWNIK, Role.PRACOWNIK):
         raise PermissionError("Raporty przygotowują Kierownik i Pracownik")
-    fields = FORMS.get(report.report_type)
-    if fields is None:
-        raise ValueError("Formularz tego raportu jest w przygotowaniu")
+    fields = fields_for(db, report)
+    if not fields:
+        raise ValueError("Ten raport nie ma formularza")
 
-    content: dict = {"secret": {}}
+    old = report.content or {}
+    content: dict = {"secret": {}} | {k: old[k] for k in _KEPT if k in old}
     people = {u.id for u in eligible_people(db)}
     for field in fields:
         raw = (data.get(field.key) or "").strip()
@@ -222,22 +512,126 @@ def save_content(db: Session, report: Report, *, by: User, data: dict[str, str])
             if raw and raw not in field.choices:
                 raise ValueError(f"Nieprawidłowa odpowiedź: {field.label}")
             content[field.key] = raw or None
-        elif field.kind in ("text", "textarea"):
-            content[field.key] = raw or None
+        elif field.kind in ("text", "textarea", "changes"):
+            key = "changes_note" if field.kind == "changes" else field.key
+            raw = (data.get(key) or "").strip()
+            if len(raw) > MAX_TEXT:
+                raise ValueError(f"{field.label}: najwyżej {MAX_TEXT} znaków")
+            content[key] = raw or None
             if field.secret and data.get(f"secret_{field.key}") == "tak":
                 content["secret"][field.key] = True
-    if content.get("other_states") != "tak":
-        content["other_states_list"] = None
-        content["secret"].pop("other_states_list", None)
+    for field in fields:  # pole zależne bez warunku – czyścimy, żeby nie zostały stare dane
+        if field.required_if and content.get(field.required_if[0]) != field.required_if[1]:
+            content[field.key] = None
+            content["secret"].pop(field.key, None)
     report.content = refresh(db, report, content)
     db.flush()
 
 
 def finalize_before_submit(db: Session, report: Report) -> None:
     """Przy oznaczeniu „przekazany”: aktualne dane + blokada niekompletnego raportu (decyzja 6)."""
-    if not has_form(report):
+    fields = fields_for(db, report)
+    if not fields:
         return
     report.content = refresh(db, report, report.content or {})
-    missing = missing_fields(report)
+    missing = missing_fields(report, fields=fields)
     if missing:
         raise ValueError("Raport niekompletny – brakuje: " + "; ".join(missing))
+
+
+# --- tworzenie raportów na żądanie (decyzje autora nr 8 i 9) ---------------------------------
+
+
+def _notification_submitted(db: Session, incident: Incident) -> Report | None:
+    return db.scalars(
+        select(Report).where(
+            Report.incident_id == incident.id,
+            Report.report_type == ReportType.NOTIFICATION,
+            Report.submitted_at.is_not(None),
+        )
+    ).first()
+
+
+def _require_ongoing(db: Session, incident: Incident, by: User) -> EntityType:
+    if by.role not in (Role.KIEROWNIK, Role.PRACOWNIK):
+        raise PermissionError("Raporty przygotowują Kierownik i Pracownik")
+    entity_type = _entity_type(db)
+    if entity_type is EntityType.WAZNY_PUBLICZNY:
+        raise ValueError("Podmiot ważny publiczny nie przekazuje sprawozdań (art. 12c UKSC)")
+    if incident.status in (IncidentStatus.ZAMKNIETY, IncidentStatus.ODRZUCONY):
+        raise ValueError("Incydent zamknięty albo odrzucony")
+    if _notification_submitted(db, incident) is None:
+        raise ValueError("Najpierw przekaż zgłoszenie incydentu (art. 11 ust. 1 pkt 4a UKSC)")
+    return entity_type
+
+
+def add_interim_request(
+    db: Session,
+    incident: Incident,
+    *,
+    by: User,
+    now: datetime,
+    requested_at: datetime,
+    due_at: datetime,
+    scope: str = "",
+) -> Report:
+    """Wniosek CSIRT o sprawozdanie okresowe (art. 11 ust. 1 pkt 4b) → raport z terminem."""
+    entity_type = _require_ongoing(db, incident, by)
+    requested, due = to_utc(requested_at, "Wpływ wniosku"), to_utc(due_at, "Termin z wniosku")
+    if requested > to_utc(now, "Teraz"):
+        raise ValueError("Wpływ wniosku nie może być w przyszłości")
+    if requested < incident.detected_at:
+        raise ValueError("Wpływ wniosku nie może być wcześniejszy niż wykrycie incydentu")
+    if due <= requested:
+        raise ValueError("Termin z wniosku musi być późniejszy niż jego wpływ")
+    interim_report_deadline(entity_type, requested_at=requested, requested_due_at=due)
+    report = Report(
+        incident_id=incident.id,
+        report_type=ReportType.INTERIM,
+        content={
+            "request": {
+                "requested_at": requested.isoformat(),
+                "due_at": due.isoformat(),
+                "scope": scope.strip()[:MAX_TEXT] or None,
+            }
+        },
+    )
+    db.add(report)
+    db.flush()
+    return report
+
+
+def can_add_progress(db: Session, incident: Incident) -> bool:
+    """Przycisk „sprawozdanie z postępu”: zgłoszenie przekazane, obsługa trwa, końcowego jeszcze
+    nie przekazano i nie ma już sprawozdania z postępu (art. 12b ust. 1)."""
+    if _entity_type(db) is EntityType.WAZNY_PUBLICZNY or incident.status in (
+        IncidentStatus.ZAMKNIETY,
+        IncidentStatus.ODRZUCONY,
+    ):
+        return False
+    if _notification_submitted(db, incident) is None:
+        return False
+    reports = db.scalars(select(Report).where(Report.incident_id == incident.id)).all()
+    if any(r.report_type is ReportType.PROGRESS for r in reports):
+        return False
+    return not any(r.report_type is ReportType.FINAL and r.submitted_at for r in reports)
+
+
+def can_add_interim(db: Session, incident: Incident) -> bool:
+    """Formularz wniosku CSIRT: zgłoszenie przekazane, obsługa trwa, nie podmiot z art. 12c."""
+    return (
+        _entity_type(db) is not EntityType.WAZNY_PUBLICZNY
+        and incident.status not in (IncidentStatus.ZAMKNIETY, IncidentStatus.ODRZUCONY)
+        and _notification_submitted(db, incident) is not None
+    )
+
+
+def add_progress_report(db: Session, incident: Incident, *, by: User) -> Report:
+    """Sprawozdanie z postępu – obsługa nie kończy się w terminie końcowego (art. 12b ust. 1)."""
+    _require_ongoing(db, incident, by)
+    if not can_add_progress(db, incident):
+        raise ValueError("Sprawozdanie z postępu już istnieje albo nie jest potrzebne")
+    report = Report(incident_id=incident.id, report_type=ReportType.PROGRESS)
+    db.add(report)
+    db.flush()
+    return report
