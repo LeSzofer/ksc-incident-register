@@ -73,6 +73,7 @@ def register_incident(
     detected_at: datetime,
     occurred_at: datetime | None = None,
     description: str = "",
+    owner_id: int | None = None,
 ) -> Incident:
     """Rejestruje incydent (status ZAREJESTROWANY). Rok w numerze = rok wykrycia (czas polski)."""
     if not title or not title.strip():
@@ -89,6 +90,7 @@ def register_incident(
         detected_at=detected,
         occurred_at=occurred,
         status=IncidentStatus.ZAREJESTROWANY,
+        owner_id=owner_id,
     )
     session.add(incident)
     session.flush()

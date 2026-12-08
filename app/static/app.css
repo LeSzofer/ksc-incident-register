@@ -62,7 +62,7 @@ body {
   font-family: var(--font);
   line-height: 1.5;
   color: var(--text);
-  background: var(--bg) url("/static/bg.svg") repeat;
+  background: var(--bg); /* decyzja autora 9: jednolite tło, bez grafiki */
   font-variant-numeric: tabular-nums;
 }
 
@@ -316,3 +316,27 @@ td input { width: 9rem; }
 .dl-zblizajacy small { color: var(--fix-text); font-weight: 600; }
 .dl-przekroczony { display: block; padding: .2rem .5rem; color: var(--decision); background: var(--decision-soft); border-radius: var(--r-inner); }
 .dl-przekroczony small { color: var(--decision); font-weight: 600; }
+
+/* --- incydent: rejestracja i szczegóły (moduł 5c) -------------------------------------------- */
+.title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.title-row h1 { margin: 0; }
+textarea {
+  display: block; width: 100%; margin-top: .3rem; padding: .6rem .75rem; font: inherit; font-size: 12px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-inner); resize: vertical;
+}
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.tabs a { padding: .55rem 1rem; color: var(--text); text-decoration: none; border-radius: var(--r-inner) var(--r-inner) 0 0; }
+.tabs a:hover { background: var(--surface-2); }
+.tabs a[aria-current="page"] { background: var(--accent-soft); font-weight: 650; box-shadow: inset 0 -3px 0 var(--accent); }
+.facts { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: .5rem 1.5rem; margin: 0; }
+.facts dt { color: var(--muted); font-weight: 600; }
+.facts dd { margin: 0; }
+.text { white-space: pre-wrap; }
+.timeline { margin: 0; padding-left: 1.25rem; }
+.timeline li { margin-bottom: .6rem; }
+.changes { margin: 0; padding-left: 1rem; }
+@media (max-width: 760px) {
+  textarea { font-size: 16px; }
+  .facts { grid-template-columns: 1fr; gap: .1rem; }
+  .facts dd { margin-bottom: .6rem; }
+}

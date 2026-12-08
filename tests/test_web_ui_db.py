@@ -20,7 +20,7 @@ def test_logowanie_z_nazwa_i_danymi_podmiotu(web, db):
     assert "ul. Przykładowa 1" in page and "NIP 1234563218" in page
 
 
-@pytest.mark.parametrize("path", ["/static/app.css", "/static/app.js", "/static/bg.svg"])
+@pytest.mark.parametrize("path", ["/static/app.css", "/static/app.js"])
 def test_pliki_wygladu_dostepne(web, path):
     assert web.get(path).status_code == 200
 

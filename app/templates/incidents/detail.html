@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% set deadline_labels = {
+  "W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony",
+  "PRZEKAZANY": "przekazany", "PRZEKAZANY_PO_TERMINIE": "przekazany po terminie", "NIE_DOTYCZY": "nie dotyczy",
+} %}
+{% block title %}{{ incident.number }} – System rejestrowania incydentów{% endblock %}
+{% block content %}
+  <p><a href="/">Wróć do listy</a></p>
+  <h1>{{ incident.title }}</h1>
+  <p class="st-{{ state.value }}"><strong>{{ incident.number }}</strong> <span class="badge">{{ incident.status.label }}</span></p>
+  {% if created %}<p role="status">Incydent zarejestrowany. Jesteś jego opiekunem.</p>{% endif %}
+
+  <nav class="tabs" aria-label="Zakładki incydentu">
+    {% for key, label in tabs.items() %}
+    <a href="?zakladka={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tab == "podstawowe" %}
+  <dl class="facts">
+    <dt>Wykryto</dt><dd>{{ incident.detected_at | local }}</dd>
+    <dt>Wystąpienie</dt><dd>{{ incident.occurred_at | local or "nieznane" }}</dd>
+    <dt>Opiekun</dt><dd>{{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</dd>
+    <dt>Incydent poważny</dt>
+    <dd>{{ "tak" if incident.is_serious else "nie" if incident.is_serious == false else "brak oceny (do klasyfikacji)" }}</dd>
+    {% if incident.closed_at %}<dt>Zakończenie obsługi</dt><dd>{{ incident.closed_at | local }}</dd>{% endif %}
+    <dt>Opis</dt><dd class="text">{{ incident.description or "–" }}</dd>
+    {% if incident.lessons_learned %}<dt>Wnioski</dt><dd class="text">{{ incident.lessons_learned }}</dd>{% endif %}
+    {% if incident.rejection_reason %}<dt>Uzasadnienie odrzucenia</dt><dd class="text">{{ incident.rejection_reason }}</dd>{% endif %}
+  </dl>
+
+  {% elif tab == "raporty" %}
+  {% if reports %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Raport</th><th>Termin</th><th>Stan</th><th>Przekazano</th><th>Nr referencyjny</th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td class="nowrap">{{ r.deadline.due_at | local if r.deadline else "–" }}</td>
+          <td>
+            {% if r.status %}<span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }}</span>
+            {% elif r.report.not_applicable %}nie dotyczy{% else %}–{% endif %}
+          </td>
+          <td class="nowrap">{{ r.report.submitted_at | local or "–" }}</td>
+          <td>{{ r.report.reference_number or "–" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Brak raportów. Powstaną po klasyfikacji incydentu jako poważny (art. 11 ust. 4 UKSC).</p>
+  {% endif %}
+
+  {% else %}
+  <h2>Statusy</h2>
+  <ol class="timeline">
+    <li><strong>Zarejestrowany</strong> <span class="hint">{{ incident.created_at | local }}</span></li>
+    {% for t in incident.transitions | sort(attribute="at") %}
+    <li><strong>{{ t.from_status.label }} → {{ t.to_status.label }}</strong> <span class="hint">{{ t.at | local }}</span>
+      {% if t.comment %}<br>{{ t.comment }}{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <h2>Dziennik zmian</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th><th>Zmiany</th></tr></thead>
+      <tbody>
+        {% for entry, who in log %}
+        <tr>
+          <td class="nowrap">{{ entry.at | local }}</td>
+          <td>{{ who.first_name ~ " " ~ who.last_name if who else "system" }}</td>
+          <td>{{ AUDIT_ACTIONS.get(entry.action, entry.action) }} {{ "raport" if entry.table_name == "report" else "incydent" }}</td>
+          <td>
+            <ul class="changes">
+              {% for field, (before, after) in entry.changes.items() if field not in ("id", "number", "incident_id", "created_at") %}
+              <li>{{ FIELD_LABELS.get(field, field) }}: {% if entry.action == "UPDATE" %}{{ before | audit_value }} → {% endif %}{{ after | audit_value }}</li>
+              {% endfor %}
+            </ul>
+            {% if entry.comment %}<p class="hint">{{ entry.comment }}</p>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}

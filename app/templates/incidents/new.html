@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Zarejestruj incydent – System rejestrowania incydentów{% endblock %}
+{% block content %}
+  <h1>Zarejestruj incydent</h1>
+  <p class="hint">Zarejestruj od razu – terminy dla incydentu poważnego liczą się od momentu wykrycia. Klasyfikację i szczegóły uzupełnisz w analizie.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/incydenty/nowy">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required autofocus></label></p>
+    <p><label>Moment wykrycia (czas polski)
+      <input type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></label></p>
+    <p><label>Moment wystąpienia, jeśli znany
+      <input type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></label></p>
+    <p><label>Opis
+      <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
+    <div class="actions">
+      <button type="submit" class="btn-accept">Zarejestruj incydent</button>
+      <a class="btn btn-plain" href="/">Anuluj</a>
+    </div>
+  </form>
+{% endblock %}

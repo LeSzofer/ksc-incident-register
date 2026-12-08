@@ -2,7 +2,10 @@
 {% set deadline_labels = {"W_TOKU": "w toku", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
 {% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
 {% block content %}
-  <h1>Lista incydentów</h1>
+  <div class="title-row">
+    <h1>Lista incydentów</h1>
+    <a class="btn btn-accept" href="/incydenty/nowy">Zarejestruj incydent</a>
+  </div>
 
   <form class="filters" method="get" action="/" role="search">
     <label>Stan
@@ -29,7 +32,7 @@
         {% for row in rows %}
         {% set i = row.incident %}
         <tr class="st-{{ state_of(i.status).value }}">
-          <td class="nowrap">{{ i.number }}</td>
+          <td class="nowrap"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
           <td>{{ i.title }}</td>
           <td><span class="badge">{{ i.status.label }}</span></td>
           <td class="nowrap">{{ i.detected_at | local }}</td>
@@ -39,7 +42,7 @@
             {% set d = row.next_deadline %}
             <span class="deadline dl-{{ d.status.value | lower }}">
               {{ d.report_name }}<br><strong>{{ d.due_at | local }}</strong>
-              <small>{{ deadline_labels[d.status.value] }}</small>
+              <small>{{ deadline_labels[d.status.value] }}{% if d.tentative %}, jeśli poważny{% endif %}</small>
             </span>
             {% else %}–{% endif %}
           </td>
@@ -52,6 +55,6 @@
   {% elif filters.stan or filters.q or filters.moje %}
   <p>Brak incydentów spełniających filtry. <a href="/">Pokaż wszystkie</a>.</p>
   {% else %}
-  <p>Rejestr jest pusty. Rejestracja incydentu pojawi się w kolejnej części (moduł 5c).</p>
+  <p>Rejestr jest pusty. <a href="/incydenty/nowy">Zarejestruj pierwszy incydent</a>.</p>
   {% endif %}
 {% endblock %}

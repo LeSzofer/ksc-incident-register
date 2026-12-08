@@ -64,6 +64,7 @@ class NextDeadline:
     report_name: str
     due_at: datetime
     status: DeadlineStatus
+    tentative: bool = False  # incydent niesklasyfikowany – termin, jeśli okaże się poważny
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,16 @@ class Row:
     incident: Incident
     owner: User | None
     next_deadline: NextDeadline | None
+
+
+@dataclass(frozen=True)
+class ReportDeadline:
+    """Raport z terminem i stanem (strona incydentu). Bez terminu: uzupełnienie, okresowe."""
+
+    report: Report
+    name: str
+    deadline: Deadline | None
+    status: DeadlineStatus | None
 
 
 def _deadlines(
@@ -90,24 +101,49 @@ def _deadlines(
     return deadlines
 
 
+def report_deadlines(
+    entity_type: EntityType | None, incident: Incident, reports: list[Report], now: datetime
+) -> list[ReportDeadline]:
+    deadlines = _deadlines(entity_type, incident, reports, now) if entity_type else {}
+    result = []
+    for report in sorted(reports, key=lambda r: r.id):
+        deadline = deadlines.get(report.report_type)
+        status = (
+            deadline_status(deadline, now, report.submitted_at, report.not_applicable)
+            if deadline
+            else None
+        )
+        result.append(ReportDeadline(report, REPORT_NAMES[report.report_type], deadline, status))
+    return result
+
+
+def _not_classified_yet(incident: Incident) -> bool:
+    return incident.is_serious is None and state_of(incident.status) is State.W_TOKU
+
+
 def next_deadline(
     entity_type: EntityType | None, incident: Incident, reports: list[Report], now: datetime
 ) -> NextDeadline | None:
-    """Najbliższy termin raportu do przekazania (None – nic nie czeka albo brak typu podmiotu)."""
+    """Najbliższy termin raportu do przekazania (None – nic nie czeka albo brak typu podmiotu).
+
+    Decyzja autora (5c, nr 10): incydent jeszcze niesklasyfikowany pokazuje termin pierwszego
+    raportu liczony od wykrycia – zegar biegnie, zanim ktoś oceni, czy incydent jest poważny.
+    """
     if entity_type is None:
         return None
-    deadlines = _deadlines(entity_type, incident, reports, now)
+    if _not_classified_yet(incident):
+        first = min(initial_deadlines(entity_type, incident.detected_at), key=lambda d: d.due_at)
+        name = f"Klasyfikacja – ew. {REPORT_NAMES[first.report_type].lower()}"
+        return NextDeadline(name, first.due_at, deadline_status(first, now), tentative=True)
     open_ = [
-        (deadlines[r.report_type], r)
-        for r in reports
-        if r.report_type in deadlines and r.submitted_at is None and not r.not_applicable
+        item
+        for item in report_deadlines(entity_type, incident, reports, now)
+        if item.deadline and item.report.submitted_at is None and not item.report.not_applicable
     ]
     if not open_:
         return None
-    deadline, report = min(open_, key=lambda pair: pair[0].due_at)
-    return NextDeadline(
-        REPORT_NAMES[report.report_type], deadline.due_at, deadline_status(deadline, now)
-    )
+    item = min(open_, key=lambda i: i.deadline.due_at)
+    return NextDeadline(item.name, item.deadline.due_at, item.status)
 
 
 def list_incidents(

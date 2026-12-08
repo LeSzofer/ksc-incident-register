@@ -106,10 +106,28 @@ def test_po_zgloszeniu_sprawozdanie_koncowe_miesiac(db):
     assert deadline.due_at == _t("2027-01-05 23:59:59.999999")  # zgłoszenie 05.12 → do 05.01
 
 
-def test_bez_terminu_gdy_niesklasyfikowany(db):
+def test_niesklasyfikowany_ostrzega_o_mozliwym_terminie(db):
     _profile(db)
     register_incident(db, title="Skan portów", detected_at=DETECTED)
+    deadline = _only(db, DETECTED + timedelta(hours=20)).next_deadline
+    assert deadline.tentative
+    assert deadline.report_name == "Klasyfikacja – ew. wczesne ostrzeżenie"
+    assert deadline.due_at == DETECTED + timedelta(hours=24)
+    assert deadline.status is DeadlineStatus.ZBLIZAJACY
+
+
+def test_odrzucony_bez_klasyfikacji_bez_terminu(db):
+    _profile(db)
+    incident = register_incident(db, title="Fałszywy alarm", detected_at=DETECTED)
+    incident.status = S.ODRZUCONY
+    db.flush()
     assert _only(db, DETECTED).next_deadline is None
+
+
+def test_niesklasyfikowany_wazny_publiczny_od_razu_zgloszenie(db):
+    _profile(db, EntityType.WAZNY_PUBLICZNY)  # art. 12c – bez wczesnego ostrzeżenia
+    register_incident(db, title="Skan portów", detected_at=DETECTED)
+    assert _only(db, DETECTED).next_deadline.report_name == "Klasyfikacja – ew. zgłoszenie"
 
 
 def test_bez_terminu_gdy_brak_typu_podmiotu(db):
