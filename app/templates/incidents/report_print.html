@@ -59,7 +59,7 @@
     {% if field.kind == "entity" %}
       <p>{{ (v or {}).name or "–" }}; numer z właściwego rejestru: {{ (v or {}).registry_number or "–" }}; siedziba i adres: {{ (v or {}).address or "–" }}</p>
     {% elif field.kind == "person" %}
-      <p>{% if v %}{{ v.name }}, tel. {{ v.phone }}, {{ v.email }}{% else %}–{% endif %}</p>
+      <p>{% if v %}{{ v.name }}, tel. {{ v.phone | phone }}, {{ v.email | email }}{% else %}–{% endif %}</p>
     {% elif field.kind == "times" %}
       <p>wystąpienie: {{ (v or {}).occurred_at | audit_value }}; wykrycie: {{ (v or {}).detected_at | audit_value }}</p>
     {% elif field.kind == "changes" %}

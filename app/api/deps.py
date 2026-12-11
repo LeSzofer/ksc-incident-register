@@ -18,11 +18,10 @@ from sqlalchemy.orm import Session, object_session
 
 from app.config import get_settings
 from app.db import get_db
-from app.help_texts import HELP
+from app.help_texts import HELP, HELP_NAMES
 from app.models import Entity, Role, User, UserSession
-from app.services.deadlines import ReportType
-from app.services.incident_workflow import IncidentStatus
-from app.services.register import REPORT_NAMES, state_of
+from app.services.display import audit_value, display_email, display_phone, local_time
+from app.services.register import state_of
 from app.services.sessions import CONFIRM_TIME, IDLE_TIME, active_session
 
 SESSION_COOKIE = "ksc_session"
@@ -39,65 +38,13 @@ templates.env.globals["ROLE_NAMES"] = {
 }
 
 
-def _local_time(value: datetime | None) -> str:
-    """Czas w strefie aplikacji (Europe/Warsaw), np. 05.12.2026 10:15."""
-    return value.astimezone(get_settings().tz).strftime("%d.%m.%Y %H:%M") if value else ""
-
-
-templates.env.filters["local"] = _local_time
+templates.env.filters["local"] = local_time
+templates.env.filters["audit_value"] = audit_value
+templates.env.filters["email"] = display_email  # domena z polskimi znakami (ocena F27)
+templates.env.filters["phone"] = display_phone  # jeden zapis numeru (ocena F27)
 templates.env.globals["HELP"] = HELP  # wyjaśnienia pól – ikonka (i), szablon _info.html
+templates.env.globals["HELP_NAMES"] = HELP_NAMES  # nazwa pola w opisie ikonki (ocena F42)
 templates.env.globals["state_of"] = state_of  # kolor wiersza listy incydentów (moduł 5b)
-
-
-def _audit_value(value) -> str:
-    """Wartość z dziennika zmian po polsku: daty w czasie polskim, tak/nie, puste jako –."""
-    if value is None or value == "" or value == {} or value == []:
-        return "–"
-    if isinstance(value, bool):
-        return "tak" if value else "nie"
-    if isinstance(value, dict | list):  # np. treść raportu (JSON) – szczegóły w module 6
-        return "(dane formularza)"
-    if isinstance(value, str):
-        if value in IncidentStatus.__members__:
-            return IncidentStatus(value).label
-        if value in ReportType.__members__:
-            return REPORT_NAMES[ReportType(value)]
-        if len(value) >= 19 and value[4] == "-" and "T" in value:
-            try:
-                return _local_time(datetime.fromisoformat(value))
-            except ValueError:
-                pass
-    return str(value)
-
-
-templates.env.filters["audit_value"] = _audit_value
-templates.env.globals["AUDIT_ACTIONS"] = {
-    "INSERT": "utworzono",
-    "UPDATE": "zmieniono",
-    "DELETE": "usunięto",
-}
-templates.env.globals["FIELD_LABELS"] = {
-    "title": "tytuł",
-    "description": "opis",
-    "status": "status",
-    "detected_at": "wykryto",
-    "occurred_at": "wystąpienie",
-    "closed_at": "zakończenie obsługi",
-    "owner_id": "opiekun (nr konta)",
-    "is_serious": "poważny",
-    "is_unlawful": "działanie bezprawne",
-    "affects_other_member_states": "wpływ na inne państwa UE",
-    "is_critical_by_csirt": "krytyczny (CSIRT)",
-    "lessons_learned": "wnioski",
-    "rejection_reason": "uzasadnienie odrzucenia",
-    "related_incident_id": "powiązany incydent",
-    "report_type": "rodzaj raportu",
-    "not_applicable": "nie dotyczy",
-    "content": "treść",
-    "submitted_at": "przekazano",
-    "reference_number": "nr referencyjny",
-    "parent_report_id": "raport uzupełniany",
-}
 
 
 class LoginRequired(Exception):  # noqa: N818 – to sygnał przekierowania, nie błąd

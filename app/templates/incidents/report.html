@@ -9,7 +9,7 @@
 {% macro basis_line(field) -%}
   {{ field.basis }}{% if field.quote %}: „{{ field.label }}”{% endif %}{% if field.required_if %} – wymagane przy odpowiedzi „tak”{% endif %}
 {%- endmacro %}
-{% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone }}, {{ p.email }}{% else %}–{% endif %}{% endmacro %}
+{% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone | phone }}, {{ p.email | email }}{% else %}–{% endif %}{% endmacro %}
 {% block content %}
   {% from "_due.html" import due_strip %}
   <p class="back"><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Wróć do raportów incydentu</a></p>
@@ -66,7 +66,7 @@
         <select id="f-{{ field.key }}" name="{{ field.key }}">
           <option value="">– wybierz –</option>
           {% for u in people %}
-          <option value="{{ u.id }}" {{ "selected" if form[field.key] == u.id | string }}>{{ u.first_name }} {{ u.last_name }}, tel. {{ u.phone }}, {{ u.email }}</option>
+          <option value="{{ u.id }}" {{ "selected" if form[field.key] == u.id | string }}>{{ u.first_name }} {{ u.last_name }}, tel. {{ u.phone | phone }}, {{ u.email | email }}</option>
           {% endfor %}
         </select>
         {% if not people %}<p class="hint">Nikt nie jest jeszcze zweryfikowany – Kierownik potwierdza dane PIN-em („Weryfikacja użytkowników”).</p>{% endif %}
