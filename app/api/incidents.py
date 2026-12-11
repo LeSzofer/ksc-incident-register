@@ -38,7 +38,14 @@ from app.services.incidents import (
     register_incident,
     update_incident,
 )
-from app.services.register import REPORT_NAMES, report_deadlines, state_of
+from app.services.register import (
+    REPORT_NAMES,
+    next_deadline,
+    report_deadlines,
+    report_groups,
+    state_of,
+    time_left,
+)
 from app.services.report_content import (
     FORMS,
     add_interim_request,
@@ -158,6 +165,9 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "tabs": TABS,
         "tab": tab,
         "reports": deadlines,
+        "next_due": next_deadline(entity.entity_type if entity else None, incident, reports, now),
+        "groups": report_groups(incident, deadlines),
+        "time_left": lambda due: time_left(due, now),
         # obowiązek raportowy nie kończy się z zamknięciem obsługi (scenariusz S1) – przypominamy
         "pending": [
             r for r in deadlines if r.report.submitted_at is None and not r.report.not_applicable
@@ -349,23 +359,20 @@ def submitted_submit(
     except (ValueError, PermissionError) as error:
         db.rollback()
         incident = _incident(db, incident_id)
-        return _detail(
+        return _report_page(
             request,
             db,
             session,
             now,
             incident,
-            "raporty",
+            _report_of(db, incident, report_id),
             status_code=status.HTTP_400_BAD_REQUEST,
             error=str(error),
-            submit_form={
-                "report_id": report_id,
-                "submitted_at": submitted_at,
-                "reference_number": reference_number,
-            },
+            submit_form={"submitted_at": submitted_at, "reference_number": reference_number},
         )
     db.commit()
-    return _back(incident, "raporty", "przekazany")
+    url = f"/incydenty/{incident.id}/raporty/{report.id}?info=przekazany"
+    return RedirectResponse(url, status.HTTP_303_SEE_OTHER)
 
 
 # --- edycja danych podstawowych (decyzje autora 16–18) --------------------------------------------
@@ -481,9 +488,27 @@ def _report_of(db: Session, incident: Incident, report_id: int, *, lock: bool = 
 
 
 def _report_page(
-    request, db, session, incident, report, *, form=None, error=None, info="", status_code=200
+    request,
+    db,
+    session,
+    now,
+    incident,
+    report,
+    *,
+    form=None,
+    error=None,
+    info="",
+    status_code=200,
+    submit_form=None,
 ):
     content = current_content(db, report) if has_form(report) else report.content or {}
+    entity = db.get(Entity, 1)
+    siblings = list(db.scalars(select(Report).where(Report.incident_id == incident.id)))
+    own = next(
+        r
+        for r in report_deadlines(entity.entity_type if entity else None, incident, siblings, now)
+        if r.report.id == report.id
+    )
     if form is None:
         form = {k: v for k, v in content.items() if isinstance(v, str)}
         for key in ("reporter", "contact"):
@@ -508,20 +533,32 @@ def _report_page(
         editable=has_form(report) and report.submitted_at is None,
         error=error,
         info=info,
+        now_input=_now_input(now),
+        submit_form=submit_form or {},
+        own=own,
+        time_left=lambda due: time_left(due, now),
     )
 
 
 @router.get("/{incident_id}/raporty/{report_id}")
 def report_page(
-    request: Request, db: Db, session: Sess, incident_id: int, report_id: int, info: str = ""
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    report_id: int,
+    info: str = "",
 ):
     incident = _incident(db, incident_id)
     report = _report_of(db, incident, report_id)
-    return _report_page(request, db, session, incident, report, info=info)
+    return _report_page(request, db, session, now, incident, report, info=info)
 
 
 @router.post("/{incident_id}/raporty/{report_id}", dependencies=[Depends(check_csrf)])
-async def report_submit(request: Request, db: Db, session: Sess, incident_id: int, report_id: int):
+async def report_submit(
+    request: Request, db: Db, session: Sess, now: Now, incident_id: int, report_id: int
+):
     incident = _incident(db, incident_id)
     report = _report_of(db, incident, report_id, lock=True)
     data = {k: str(v) for k, v in (await request.form()).items()}
@@ -536,6 +573,7 @@ async def report_submit(request: Request, db: Db, session: Sess, incident_id: in
             request,
             db,
             session,
+            now,
             incident,
             report,
             form=form,

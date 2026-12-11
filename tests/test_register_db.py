@@ -159,10 +159,20 @@ def _titles(rows):
     return [row.incident.title for row in rows]
 
 
-def test_najnowsze_wykrycie_pierwsze(db, three):
+def test_wokanda_najpierw_terminy_potem_najnowsze(db, three):
+    # DDoS (otwarty, niesklasyfikowany) ma termin – na górze; reszta od najnowszego wykrycia
     rows = list_incidents(db, now=DETECTED)
-    assert _titles(rows) == ["Phishing 100%_test", "Fałszywy alarm IDS", "DDoS portalu klienta"]
-    assert rows[2].owner.login == "opiekun"
+    assert _titles(rows) == ["DDoS portalu klienta", "Phishing 100%_test", "Fałszywy alarm IDS"]
+    assert rows[0].owner.login == "opiekun"
+
+
+def test_wokanda_przekroczone_przed_biegnacymi(db):
+    _profile(db)
+    _serious(db, title="Później", detected=DETECTED + timedelta(hours=10))
+    _serious(db, title="Wcześniej", detected=DETECTED)
+    rows = list_incidents(db, now=DETECTED + timedelta(hours=30))  # wcześniejszy już po 24 h
+    assert _titles(rows) == ["Wcześniej", "Później"]
+    assert rows[0].next_deadline.report_id is not None and rows[0].next_deadline.basis
 
 
 @pytest.mark.parametrize(

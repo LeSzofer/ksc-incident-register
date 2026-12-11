@@ -6,9 +6,13 @@
 } %}
 {% block title %}{{ incident.number }} – System rejestrowania incydentów{% endblock %}
 {% block content %}
-  <p><a href="/">Wróć do listy</a></p>
+  {% from "_due.html" import next_strip %}
+  <p class="back"><a href="/">Wróć do wokandy</a></p>
   <h1>{{ incident.title }}</h1>
-  <p class="st-{{ state.value }}"><strong>{{ incident.number }}</strong> <span class="badge">{{ incident.status.label }}</span></p>
+  <p class="case-line st-{{ state.value }}"><strong class="sig">{{ incident.number }}</strong>
+    {% if state.value == "zamkniete" and pending %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ incident.status.label }}</span>{% endif %}
+    <span class="hint">wykryto {{ incident.detected_at | local }} · opiekun {{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</span></p>
+  {% if next_due %}{{ next_strip(next_due, incident, time_left) }}{% endif %}
   {% set infos = {
     "nowy": "Incydent zarejestrowany. Jesteś jego opiekunem.",
     "status": "Status zmieniony.",
@@ -145,52 +149,78 @@
   {% endif %}
 
   {% elif tab == "raporty" %}
-  {% if reports %}
+  {% macro completeness(report) %}
+    {% if report.report_type.value in forms %}
+      {% set gaps = missing_of(report) %}
+      <small class="{{ 'gap' if gaps else 'ok' }}">{{ "brakuje pól: " ~ gaps | length if gaps else "treść kompletna" }}</small>
+    {% endif %}
+  {% endmacro %}
+  {% if not reports %}
+  <p>Brak raportów. Powstaną po klasyfikacji incydentu jako poważny (zakładka Analiza).</p>
+  {% else %}
+  <h2>Do przekazania</h2>
+  {% if groups.pending %}
+  <ul class="report-cards">
+    {% for card in groups.pending %}
+    {% set r = card.item %}
+    {% set final_open = r.report.report_type.value == "FINAL" and state.value == "w-toku" %}
+    <li class="report-card">
+      <div class="report-card-head">
+        <a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}"><strong>{{ "Sprawozdanie końcowe albo z postępu" if card.alternative else r.name }}</strong></a>
+        {% if r.deadline %}
+        <span class="nowrap">do {{ r.deadline.due_at | local }}</span>
+        <span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }} · {{ time_left(r.deadline.due_at) }}</span>
+        {% else %}
+        <span class="hint">bez osobnego terminu – przekaż niezwłocznie</span>
+        {% endif %}
+      </div>
+      {% if r.report.report_type.value == "INTERIM" and (r.report.content or {}).request %}
+      {% set rq = r.report.content.request %}
+      <p class="hint">Na wniosek CSIRT z {{ rq.requested_at | audit_value }}{% if rq.scope %} – {{ rq.scope }}{% endif %}</p>
+      {% endif %}
+      {% if final_open %}
+      <p class="hint">Obsługa zamknięta do tego dnia → sprawozdanie końcowe. Trwa dłużej → w tym terminie sprawozdanie z postępu, a końcowe miesiąc od zamknięcia (art. 12b UKSC).</p>
+      {% endif %}
+      {% if card.alternative %}
+      <ul class="plain">
+        <li><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">Sprawozdanie końcowe</a> {{ completeness(r.report) }}</li>
+        <li><a href="/incydenty/{{ incident.id }}/raporty/{{ card.alternative.report.id }}">Sprawozdanie z postępu</a> {{ completeness(card.alternative.report) }}</li>
+      </ul>
+      {% else %}
+      <p>{{ completeness(r.report) }}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">Nic nie czeka na przekazanie.</p>
+  {% endif %}
+
+  <h2>Przekazane</h2>
+  {% if groups.sent %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Raport</th><th>Termin</th><th>Stan</th><th>Przekazano {{ info_icon("submitted") }}</th><th>Nr referencyjny</th><th></th></tr></thead>
+      <thead><tr><th>Przekazano {{ info_icon("submitted") }}</th><th>Raport</th><th>Nr referencyjny</th><th>Termin</th></tr></thead>
       <tbody>
-        {% for r in reports %}
+        {% for r in groups.sent %}
         <tr>
-          <td><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a>
-            {% if r.report.report_type.value in forms and not r.report.submitted_at and not r.report.not_applicable %}
-              {% set gaps = missing_of(r.report) %}
-              <br><small class="{{ 'gap' if gaps else 'ok' }}">{{ "brakuje pól: " ~ gaps | length if gaps else "treść kompletna" }}</small>
-            {% endif %}</td>
-          <td class="nowrap">{{ r.deadline.due_at | local if r.deadline else "–" }}</td>
-          <td>
-            {% if r.status %}<span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }}</span>
-            {% elif r.report.not_applicable %}nie dotyczy{% else %}–{% endif %}
-          </td>
-          <td class="nowrap">{{ r.report.submitted_at | local or "–" }}</td>
-          <td>{{ r.report.reference_number or "–" }}</td>
-          <td>
-            {% if not r.report.submitted_at and not r.report.not_applicable %}
-              {% if r.report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
-              <span class="hint">Przekazuje się po zakończeniu obsługi (zamknięciu incydentu); gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b UKSC)</span>
-              {% elif user.is_verified %}
-              {% set s = submit_form if submit_form and submit_form.report_id == r.report.id else {} %}
-              <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}/przekazany">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <label>Przekazano <input type="datetime-local" name="submitted_at" value="{{ s.submitted_at or now_input }}" max="{{ now_input }}" required></label>
-                <label>Nr referencyjny <input name="reference_number" maxlength="100" value="{{ s.reference_number or '' }}" required></label>
-                <button type="submit" class="btn-accept">Oznacz jako przekazany</button>
-              </form>
-              {% else %}
-              <span class="hint">Oznaczyć może tylko osoba zweryfikowana przez Kierownika</span>
-              {% endif %}
-            {% endif %}
-          </td>
+          <td class="nowrap">{{ r.report.submitted_at | local }}</td>
+          <td><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a></td>
+          <td>{{ r.report.reference_number }}</td>
+          <td>{% if r.status %}<span class="deadline dl-{{ r.status.value | lower }}">{{ "w terminie" if r.status.value == "PRZEKAZANY" else deadline_labels[r.status.value] }}</span>{% else %}–{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p>Brak raportów. Powstaną po klasyfikacji incydentu jako poważny (zakładka Analiza).</p>
+  <p class="hint">Jeszcze nic nie przekazano.</p>
   {% endif %}
-  {% if reports %}
-  <p class="hint">Raporty przekazuje się systemem z art. 46 ust. 1 UKSC; tutaj zapisujesz datę i numer referencyjny z tego systemu.</p>
+
+  {% if groups.not_applicable %}
+  <p class="hint">Nie dotyczy (incydent sklasyfikowany jako niepoważny albo odrzucony): {{ groups.not_applicable | map(attribute="name") | join(", ") }}.</p>
+  {% endif %}
+  <p class="hint">Raporty przekazuje się systemem z art. 46 ust. 1 UKSC. Datę i numer referencyjny z tego systemu zapisujesz na stronie raportu. {{ info_icon("submitted", "-hint") }}</p>
   {% endif %}
 
   {% if can_add_progress or can_add_interim %}
@@ -205,14 +235,17 @@
     {% endif %}
     {% if can_add_interim %}
     {% set w = interim_form or {} %}
-    <form method="post" action="/incydenty/{{ incident.id }}/wniosek-csirt" class="status-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <p class="hint">CSIRT może zażądać sprawozdania okresowego z obsługi incydentu (art. 11 ust. 1 pkt 4b UKSC) – zapisz wniosek, powstanie raport z terminem z wniosku.</p>
-      <p><label>Wpływ wniosku CSIRT <input type="datetime-local" name="requested_at" value="{{ w.requested_at or now_input }}" max="{{ now_input }}" required></label></p>
-      <p><label>Termin z wniosku <input type="datetime-local" name="due_at" value="{{ w.due_at or '' }}" required></label></p>
-      <p><label>Czego dotyczy (opcjonalnie) <textarea name="scope" rows="2">{{ w.scope or '' }}</textarea></label></p>
-      <button type="submit" class="btn-accept">Zapisz wniosek CSIRT</button>
-    </form>
+    <details class="status-form"{% if interim_form %} open{% endif %}>
+      <summary>Wpłynął wniosek CSIRT o sprawozdanie okresowe</summary>
+      <form method="post" action="/incydenty/{{ incident.id }}/wniosek-csirt">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="hint">CSIRT może zażądać sprawozdania okresowego z obsługi incydentu (art. 11 ust. 1 pkt 4b UKSC) – zapisz wniosek, powstanie raport z terminem z wniosku.</p>
+        <p><label>Wpływ wniosku CSIRT <input type="datetime-local" name="requested_at" value="{{ w.requested_at or now_input }}" max="{{ now_input }}" required></label></p>
+        <p><label>Termin z wniosku <input type="datetime-local" name="due_at" value="{{ w.due_at or '' }}" required></label></p>
+        <p><label>Czego dotyczy (opcjonalnie) <textarea name="scope" rows="2">{{ w.scope or '' }}</textarea></label></p>
+        <button type="submit" class="btn-accept">Zapisz wniosek CSIRT</button>
+      </form>
+    </details>
     {% endif %}
   </div>
   {% endif %}

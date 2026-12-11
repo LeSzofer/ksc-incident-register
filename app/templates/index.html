@@ -3,10 +3,16 @@
 {% set deadline_labels = {"W_TOKU": "termin biegnie", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
 {% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
 {% block content %}
+  {% from "_due.html" import next_strip %}
   <div class="title-row">
-    <h1>Lista incydentów</h1>
+    <h1>Wokanda – incydenty według terminu</h1>
     <a class="btn btn-accept" href="/incydenty/nowy">Zarejestruj incydent</a>
   </div>
+
+  {% set top = rows | selectattr("next_deadline") | first %}
+  {% if top %}
+  {{ next_strip(top.next_deadline, top.incident, time_left, context=top.incident.number ~ " · " ~ top.incident.title) }}
+  {% endif %}
 
   <form class="filters" method="get" action="/" role="search">
     <label>Stan
@@ -19,34 +25,29 @@
     </label>
     <label>Szukaj <input type="search" name="q" value="{{ filters.q }}" placeholder="numer albo tytuł" maxlength="100"></label>
     <label class="check"><input type="checkbox" name="moje" value="true" {{ "checked" if filters.moje }}> Tylko moje</label>
-    <button type="submit">Pokaż</button>
+    <button type="submit" class="btn-plain">Pokaż</button>
     {% if filters.stan or filters.q or filters.moje %}<a href="/">Wyczyść filtry</a>{% endif %}
   </form>
 
   {% if rows %}
-  <div class="table-wrap">
-    <table class="incidents">
+  <div class="table-wrap sheet">
+    <table class="incidents docket">
       <thead>
-        <tr><th>Numer</th><th>Tytuł</th><th>Status</th><th>Wykryto</th><th>Opiekun</th><th>Najbliższy termin {{ info_icon("next_deadline") }}</th></tr>
+        <tr><th>Termin {{ info_icon("next_deadline") }}</th><th>Sygnatura</th><th>Sprawa</th><th>Raport do przekazania</th><th>Stan terminu</th><th>Status</th><th>Opiekun</th></tr>
       </thead>
       <tbody>
         {% for row in rows %}
         {% set i = row.incident %}
-        <tr class="st-{{ state_of(i.status).value }}">
-          <td class="nowrap"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
-          <td>{{ i.title }}</td>
-          <td><span class="badge">{{ i.status.label }}</span></td>
-          <td class="nowrap">{{ i.detected_at | local }}</td>
+        {% set d = row.next_deadline %}
+        {% set state = state_of(i.status).value %}
+        <tr class="st-{{ state }}{% if d %} dl-row-{{ d.status.value | lower }}{% endif %}">
+          <td class="when">{{ d.due_at | local if d else "–" }}</td>
+          <td class="nowrap sig"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
+          <td class="case">{{ i.title }}<small class="row-meta">wykryto {{ i.detected_at | local }}</small></td>
+          <td>{{ d.report_name if d else "–" }}</td>
+          <td>{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
+          <td>{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
           <td>{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
-          <td>
-            {% if row.next_deadline %}
-            {% set d = row.next_deadline %}
-            <span class="deadline dl-{{ d.status.value | lower }}">
-              {{ d.report_name }}<br><strong>{{ d.due_at | local }}</strong>
-              <small>{{ deadline_labels[d.status.value] }}{% if d.tentative %}, jeśli poważny{% endif %}</small>
-            </span>
-            {% else %}–{% endif %}
-          </td>
         </tr>
         {% endfor %}
       </tbody>

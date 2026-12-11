@@ -29,7 +29,8 @@ def test_wiersz_z_kolorem_stanu_i_terminem(employee_web, db):
     incident = _serious(db)
     page = employee_web.get("/").text
     assert incident.number in page and "Ransomware SCADA" in page
-    assert 'class="st-w-toku"' in page and "Sklasyfikowany" in page
+    assert 'class="st-w-toku' in page and "Sklasyfikowany" in page
+    assert 'aria-label="Najbliższy termin"' in page and "zostało" in page  # pasek wokandy
     assert "Wczesne ostrzeżenie" in page and "05.12.2026 08:15" in page  # 04.12 08:15 + 24 h
     assert "termin biegnie" in page  # nie „w toku” – to nazwa stanu incydentu
 

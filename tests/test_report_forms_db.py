@@ -371,10 +371,55 @@ def test_zamkniecie_przypomina_o_zaleglych_raportach(web, db, clock, notified):
     change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=NOTIFY_AT)
     page = web.get(f"/incydenty/{incident.id}").text
     assert "Po zamknięciu nadal trzeba przekazać" in page and "Sprawozdanie końcowe" in page
-    tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
-    assert "Przekazuje się po zakończeniu obsługi" in tab  # końcowe – bez formularza „przekazany”
+    final = _report(db, incident, ReportType.FINAL)
+    report_url = f"/incydenty/{incident.id}/raporty/{final.id}"
+    page = web.get(report_url).text
+    assert "Przekazuje się po zakończeniu obsługi" in page  # końcowe – bez formularza „przekazany”
+    assert 'name="reference_number"' not in page
     _close(db, incident, NOTIFY_AT + timedelta(hours=1))
     page = web.get(f"/incydenty/{incident.id}").text
     assert "nadal czekają na przekazanie" in page and "termin biegnie" in page
+    page = web.get(report_url).text
+    assert "Przekazuje się po zakończeniu obsługi" not in page
+    assert 'name="reference_number"' in page
+
+
+# --- zakładka Raporty: do przekazania / przekazane (I18) --------------------------------------
+
+
+def test_zakladka_raporty_dwie_sekcje(web, db, clock, notified):
+    clock.now = NOTIFY_AT + timedelta(days=1)
+    login(web)
+    incident = notified["incident"]
+    change_status(db, incident, S.OBSLUGA, TransitionRequest(), at=NOTIFY_AT)
+    add_progress_report(db, incident, by=notified["user"])
     tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
-    assert "Przekazuje się po zakończeniu obsługi" not in tab and "Oznacz jako przekazany" in tab
+    pending, sent = tab.split("<h2>Do przekazania</h2>")[1].split("<h2>Przekazane</h2>")
+    # końcowe i z postępu – jedna pozycja (art. 12b), z czasem do terminu
+    assert "Sprawozdanie końcowe albo z postępu" in pending and "zostało" in pending
+    assert "EW-1" not in pending and 'name="reference_number"' not in tab  # formularz – w raporcie
+    assert sent.index("EW-1") < sent.index("ZG-1") and "w terminie" in sent
+
+
+def test_przekazanie_ze_strony_raportu(web, db, clock, notified):
+    clock.now = NOTIFY_AT + timedelta(days=1)
+    login(web)
+    incident = notified["incident"]
+    _close(db, incident, NOTIFY_AT)
+    final = _report(db, incident, ReportType.FINAL)
+    url = f"/incydenty/{incident.id}/raporty/{final.id}"
+    token = csrf_of(web.get(url))
+    bad = web.post(
+        f"{url}/przekazany",
+        data={"csrf_token": token, "submitted_at": "2026-12-05T15:00", "reference_number": "SK"},
+    )
+    assert bad.status_code == 400 and "Raport niekompletny" in bad.text
+    assert 'value="SK"' in bad.text  # wpisany numer zostaje na stronie raportu
+    data = {"description": "opis", "threat": "ransomware", "measures": "segm."}
+    data["cross_border"] = "nie"
+    save_content(db, final, by=notified["user"], data=data)
+    ok = web.post(
+        f"{url}/przekazany",
+        data={"csrf_token": token, "submitted_at": "2026-12-05T15:00", "reference_number": "SK"},
+    )
+    assert ok.status_code == 303 and ok.headers["location"] == f"{url}?info=przekazany"
