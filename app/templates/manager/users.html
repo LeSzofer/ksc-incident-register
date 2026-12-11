@@ -29,11 +29,7 @@
         </td>
         <td>
           {% if u.role in verifiable %}
-          <form method="post" action="/kierownik/uzytkownicy/{{ u.id }}/potwierdz">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label>
-            <button type="submit" class="btn-accept">{{ "Potwierdź ponownie" if u.is_verified else "Potwierdź dane" }}</button>
-          </form>
+          <label class="check"><input type="checkbox" name="user_ids" value="{{ u.id }}" form="potwierdz"> {{ "potwierdź ponownie" if u.is_verified else "potwierdź dane" }}</label>
           {% endif %}
           {% if u.locked_until and u.locked_until > now %}
           <form method="post" action="/kierownik/uzytkownicy/{{ u.id }}/odblokuj">
@@ -48,4 +44,11 @@
       {% endfor %}
     </tbody>
   </table></div>
+  {# jeden PIN dla zaznaczonych osób (ocena F26) – pola zaznaczenia są w tabeli (atrybut form) #}
+  <form id="potwierdz" method="post" action="/kierownik/uzytkownicy/potwierdz" class="status-form confirm-pin">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p class="hint">Zaznacz w tabeli osoby, których dane sprawdziłeś, i potwierdź je raz swoim PIN-em.</p>
+    <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button type="submit" class="btn-accept">Potwierdź zaznaczone</button>
+  </form>
 {% endblock %}

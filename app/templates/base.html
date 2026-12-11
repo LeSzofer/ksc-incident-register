@@ -10,6 +10,7 @@
 </head>
 <body{% if user %} data-session-idle="{{ session_idle }}" data-session-confirm="{{ session_confirm }}" data-csrf="{{ csrf_token }}"{% endif %}>
 {% block body %}
+  <a class="skip-link" href="#tresc">Przejdź do treści</a>
   {% macro item(href, label) %}
     <li><a href="{{ href }}"{% if request.url.path == href or request.url.path.startswith((href if href != "/" else "/incydenty") ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a></li>
   {% endmacro %}
@@ -53,7 +54,7 @@
         <li class="mobile-only"><button class="theme-toggle btn-plain" type="button">Motyw</button></li>
       </ul>
     </nav>
-    <main class="content">
+    <main class="content" id="tresc" tabindex="-1">
       <div class="panel {% block panel_class %}{% endblock %}">
         {% block content %}{% endblock %}
       </div>

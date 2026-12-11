@@ -71,25 +71,34 @@ def test_potwierdzenie_danych_pracownika(manager_web, manager, db):
     employee = make_user(db)
     page = manager_web.get("/kierownik/uzytkownicy").text
     assert "+48 22 000 00 01" in page and "niepotwierdzone" in page
-    response = manager_web.post(
-        f"/kierownik/uzytkownicy/{employee.id}/potwierdz",
-        data={"pin": PIN, "csrf_token": _token(manager_web)},
+    second = make_user(db, "drugi")
+    response = manager_web.post(  # kilka osób jednym PIN-em (ocena F26)
+        "/kierownik/uzytkownicy/potwierdz",
+        data={"pin": PIN, "csrf_token": _token(manager_web), "user_ids": [employee.id, second.id]},
     )
     assert response.headers["location"] == "/kierownik/uzytkownicy?info=potwierdzono"
-    assert employee.verified_by_id == manager.id
+    assert employee.verified_by_id == manager.id and second.verified_by_id == manager.id
     assert "potwierdzone 05.12.2026 10:00" in manager_web.get("/kierownik/uzytkownicy").text
 
 
 def test_bledny_pin_liczony_mimo_bledu(manager_web, manager, db):
     employee = make_user(db)
     response = manager_web.post(
-        f"/kierownik/uzytkownicy/{employee.id}/potwierdz",
-        data={"pin": "111222", "csrf_token": _token(manager_web)},
+        "/kierownik/uzytkownicy/potwierdz",
+        data={"pin": "111222", "csrf_token": _token(manager_web), "user_ids": [employee.id]},
     )
     assert response.status_code == 400
     assert "pozostało prób: 4" in response.text
     assert manager.pin_failed_attempts == 1
     assert not employee.is_verified
+
+
+def test_potwierdzenie_bez_zaznaczenia(manager_web, manager, db):
+    response = manager_web.post(
+        "/kierownik/uzytkownicy/potwierdz", data={"pin": PIN, "csrf_token": _token(manager_web)}
+    )
+    assert response.status_code == 400 and "Zaznacz osoby" in response.text
+    assert manager.pin_failed_attempts == 0  # PIN nie był nawet sprawdzany
 
 
 def test_odblokowanie_z_powodem_w_dzienniku(manager_web, db):

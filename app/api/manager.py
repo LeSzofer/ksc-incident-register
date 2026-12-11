@@ -20,7 +20,7 @@ from app.services.verification import (
     VERIFIABLE_ROLES,
     change_pin,
     set_pin,
-    verify_user,
+    verify_users,
 )
 
 router = APIRouter(
@@ -104,13 +104,21 @@ def users_page(request: Request, db: Db, session: Sess, now: Now, info: str = ""
     return _users_page(request, db, session, now, info=info)
 
 
-@router.post("/uzytkownicy/{user_id}/potwierdz", dependencies=[Depends(check_csrf)])
-def verify_submit(request: Request, db: Db, session: Sess, now: Now, user_id: int, pin: Text):
-    user = _get_user(db, user_id)
+@router.post("/uzytkownicy/potwierdz", dependencies=[Depends(check_csrf)])
+def verify_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    pin: Text,
+    user_ids: Annotated[list[int], Form()] = [],  # noqa: B006 – FastAPI kopiuje domyślną listę
+):
+    """Zaznaczone osoby potwierdzone jednym PIN-em (ocena F26)."""
+    users = [_get_user(db, user_id) for user_id in user_ids]
     try:
-        verify_user(db, session.user, user, pin, now=now)
+        verify_users(db, session.user, users, pin, now=now)
     except ValueError as error:  # w tym PinError
-        db.commit()  # licznik błędnych PIN-ów
+        db.commit()  # licznik błędnych PIN-ów (potwierdzenia jeszcze nie zapisane)
         return _users_page(
             request, db, session, now, status_code=status.HTTP_400_BAD_REQUEST, error=str(error)
         )

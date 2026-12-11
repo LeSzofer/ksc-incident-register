@@ -50,6 +50,7 @@
     <section class="report-field"{% if editable and field.required_if %} data-show-if="{{ field.required_if[0] }}={{ field.required_if[1] }}"{% endif %}>
       <h3 id="pole-{{ field.key }}">{{ field.heading }}{% if field.optional and editable %} <span class="opt">(opcjonalnie)</span>{% endif %}</h3>
       <p class="hint">{{ basis_line(field) }}</p>
+      {% if field.key in suggested %}<p class="suggested">Podpowiedź z oceny klasyfikacji (zakładka Analiza) – sprawdź i zapisz treść; do tego czasu pole liczy się jako puste.</p>{% endif %}
 
       {% if field.kind == "entity" %}
         {% set e = content.entity or {} %}
