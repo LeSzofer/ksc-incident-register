@@ -162,6 +162,7 @@ def test_strona_raportu_zapis_i_odczyt(web, db, clock, setup):
     url = f"/incydenty/{incident.id}/raporty/{report.id}"
     page = web.get(url).text
     assert "Do oznaczenia „przekazany” brakuje" in page and "art. 12 ust. 1 pkt 5 UKSC" in page
+    assert '<div class="notice" role="note">' in page  # przy wejściu bez alarmu (ocena F19)
     # błąd z przeglądarki: niezapisany szkic pokazywał puste dane podmiotu i zgłaszał je jako braki
     assert "KRS 0000123456" in page and "uzupełnij w „Dane o firmie”" not in page
     tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
@@ -227,6 +228,7 @@ def test_zapis_i_przekazanie_blokuja_wiersz_raportu(web, db, db_engine, clock, s
                 "csrf_token": token,
                 "reference_number": "EW-1",
                 "submitted_at": "2026-12-04T11:00",
+                "confirm": "tak",
             },
         )
         submitted = [s for s in sql if "FROM report" in s and "FOR UPDATE" in s]

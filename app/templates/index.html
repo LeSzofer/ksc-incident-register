@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "_info.html" import info_icon %}
 {% set deadline_labels = {"W_TOKU": "termin biegnie", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
-{% block title %}Lista incydentów – System rejestrowania incydentów{% endblock %}
+{% block title %}Wokanda – System rejestrowania incydentów{% endblock %}
+{% block panel_class %}docket-page{% endblock %}
 {% block content %}
   {% from "_due.html" import next_strip %}
   <div class="title-row">
@@ -14,18 +15,17 @@
   {{ next_strip(top.next_deadline, top.incident, time_left, context=top.incident.number ~ " · " ~ top.incident.title) }}
   {% endif %}
 
+  <nav class="tabs state-tabs" aria-label="Stan incydentów">
+    {% for value, label, count, query in tabs %}
+    <a href="/?{{ query }}"{% if filters.stan == value %} aria-current="page"{% endif %}>{{ label }} <span class="count">({{ count }})</span></a>
+    {% endfor %}
+  </nav>
+
   <form class="filters" method="get" action="/" role="search">
-    <label>Stan
-      <select name="stan">
-        <option value="">wszystkie</option>
-        <option value="w-toku" {{ "selected" if filters.stan == "w-toku" }}>w toku</option>
-        <option value="zamkniete" {{ "selected" if filters.stan == "zamkniete" }}>zamknięte</option>
-        <option value="odrzucone" {{ "selected" if filters.stan == "odrzucone" }}>odrzucone</option>
-      </select>
-    </label>
+    {% if filters.stan %}<input type="hidden" name="stan" value="{{ filters.stan }}">{% endif %}
     <label>Szukaj <input type="search" name="q" value="{{ filters.q }}" placeholder="numer albo tytuł" maxlength="100"></label>
     <label class="check"><input type="checkbox" name="moje" value="true" {{ "checked" if filters.moje }}> Tylko moje</label>
-    <button type="submit" class="btn-plain">Pokaż</button>
+    <button type="submit" class="btn-plain">Szukaj</button>
     {% if filters.stan or filters.q or filters.moje %}<a href="/">Wyczyść filtry</a>{% endif %}
   </form>
 
@@ -44,10 +44,10 @@
           <td class="when">{{ d.due_at | local if d else "–" }}</td>
           <td class="nowrap sig"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
           <td class="case">{{ i.title }}<small class="row-meta">wykryto {{ i.detected_at | local }}</small></td>
-          <td>{{ d.report_name if d else "–" }}</td>
-          <td>{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
-          <td>{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
-          <td>{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
+          <td class="rep" data-label="Raport">{{ d.report_name if d else "–" }}</td>
+          <td class="dl">{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
+          <td class="st" data-label="Status">{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
+          <td class="own" data-label="Opiekun">{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
         </tr>
         {% endfor %}
       </tbody>

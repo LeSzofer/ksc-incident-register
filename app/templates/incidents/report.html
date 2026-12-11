@@ -28,8 +28,8 @@
   <p>Formularz tego raportu jest w przygotowaniu.</p>
   {% else %}
   {% if missing and not report.submitted_at %}
-  <div role="alert">
-    <p>Do oznaczenia „przekazany” brakuje:</p>
+  <div class="notice" role="{{ 'alert' if error else 'note' }}">
+    <p><strong>Do oznaczenia „przekazany” brakuje:</strong></p>
     <ul>{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul>
   </div>
   {% elif not report.submitted_at %}
@@ -39,7 +39,7 @@
   <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% for field in fields %}
-    <section class="report-field">
+    <section class="report-field"{% if editable and field.required_if %} data-show-if="{{ field.required_if[0] }}={{ field.required_if[1] }}"{% endif %}>
       <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
       <p class="hint">{{ field.basis }}{% if field.required_if %} – wymagane, gdy wyżej zaznaczono „tak”{% elif not field.required and field.kind in ("text", "textarea") %} – pole opcjonalne{% endif %}</p>
 
@@ -140,15 +140,36 @@
     <p class="hint">Raport przekazuje się systemem z art. 46 ust. 1 UKSC (art. 11 ust. 2). Tu zapisujesz datę i numer referencyjny z tamtego systemu – najpierw zapisz treść.</p>
     {% if report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
     <p class="hint">Przekazuje się po zakończeniu obsługi (zamknięciu incydentu); gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b UKSC).</p>
+    <p><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Przejdź do raportów incydentu – sprawozdanie z postępu</a> · <a href="/incydenty/{{ incident.id }}#zmien-status">zamknij incydent</a></p>
     {% elif not user.is_verified %}
-    <p class="hint">Oznaczyć może tylko osoba zweryfikowana przez Kierownika.</p>
+    <p class="hint">Oznaczyć może tylko osoba zweryfikowana przez Kierownika. Poproś Kierownika o weryfikację – potwierdza dane PIN-em w „Weryfikacja użytkowników”; raport może też oznaczyć inna zweryfikowana osoba.</p>
     {% else %}
     {% set s = submit_form %}
-    <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/przekazany" class="status-form">
+    {% if submit_confirm %}
+    {% set late = own.deadline and submit_confirm > own.deadline.due_at %}
+    <div class="confirm" id="potwierdz" role="region" aria-labelledby="potwierdz-tytul">
+      <h3 id="potwierdz-tytul">Sprawdź przed zapisem</h3>
+      <dl class="facts">
+        <dt>Przekazano</dt><dd>{{ submit_confirm | local }}</dd>
+        <dt>Nr referencyjny</dt><dd>{{ s.reference_number }}</dd>
+        {% if own.deadline %}<dt>Wynik</dt><dd class="{{ 'dl-przekroczony' if late else 'dl-przekazany' }}"><strong>{{ "po terminie" if late else "w terminie" }}</strong> (termin {{ own.deadline.due_at | local }})</dd>{% endif %}
+      </dl>
+      <p>Po zapisie treść raportu będzie tylko do odczytu, a kolejne terminy policzą się od tej chwili. Nowe informacje przekażesz już tylko w uzupełnieniu.</p>
+      <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/przekazany">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="submitted_at" value="{{ s.submitted_at }}">
+        <input type="hidden" name="reference_number" value="{{ s.reference_number }}">
+        <input type="hidden" name="confirm" value="tak">
+        <button type="submit" class="btn-accept">Tak, oznacz jako przekazany</button>
+      </form>
+      <p class="hint">Coś się nie zgadza? Popraw dane w formularzu poniżej i zapisz ponownie.</p>
+    </div>
+    {% endif %}
+    <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/przekazany#potwierdz" class="status-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <p><label>Przekazano <input type="datetime-local" name="submitted_at" value="{{ s.submitted_at or now_input }}" max="{{ now_input }}" required></label></p>
       <p><label>Nr referencyjny <input name="reference_number" maxlength="100" value="{{ s.reference_number or '' }}" required></label></p>
-      <button type="submit" class="btn-accept">Oznacz jako przekazany</button>
+      <button type="submit" class="{{ 'btn-plain' if submit_confirm else 'btn-accept' }}">{{ "Sprawdź ponownie" if submit_confirm else "Dalej – sprawdź przed zapisem" }}</button>
     </form>
     {% endif %}
   </section>

@@ -78,6 +78,7 @@ TABS = {
     "historia": "Historia",
 }
 FUTURE_TOLERANCE = timedelta(minutes=1)  # różnica zegarów przeglądarki i serwera
+FINAL_TARGETS = {"ZAMKNIETY", "ODRZUCONY"}  # statusy końcowe – zmiana wymaga potwierdzenia
 
 
 def _local_input(value: str, name: str) -> datetime | None:
@@ -174,6 +175,7 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         ],
         "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
+        "now": now,
         "now_input": _now_input(now),
         "forms": {t.value for t in FORMS},
         "missing_of": lambda r: missing_fields(r, current_content(db, r), fields_for(db, r)),
@@ -235,8 +237,11 @@ def status_submit(
     lessons_learned: Annotated[str, Form()] = "",
     rejection_reason: Annotated[str, Form()] = "",
     csirt_notice: Annotated[str, Form()] = "",
+    confirm: Annotated[str, Form()] = "",
 ):
     incident = _incident(db, incident_id)
+    form = {"target": target, "comment": comment, "lessons_learned": lessons_learned}
+    form |= {"rejection_reason": rejection_reason, "csirt_notice": csirt_notice}
     try:
         if target not in IncidentStatus.__members__:
             raise ValueError("Nieznany status")
@@ -254,8 +259,6 @@ def status_submit(
         )
     except ValueError as error:  # TransitionError, ReportRuleError – komunikat dla użytkownika
         db.rollback()
-        form = {"target": target, "comment": comment, "lessons_learned": lessons_learned}
-        form |= {"rejection_reason": rejection_reason, "csirt_notice": csirt_notice}
         incident = _incident(db, incident_id)
         return _detail(
             request,
@@ -267,6 +270,19 @@ def status_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
             error=str(error),
             status_form=form,
+        )
+    if target in FINAL_TARGETS and confirm != "tak":
+        # zamknięcia i odrzucenia nie da się cofnąć: najpierw podsumowanie, nic nie zapisane (F4)
+        db.rollback()
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            _incident(db, incident_id),
+            "podstawowe",
+            status_form=form,
+            status_confirm=target,
         )
     db.commit()
     return _back(incident, "podstawowe", "status")
@@ -346,6 +362,7 @@ def submitted_submit(
     report_id: int,
     submitted_at: Annotated[str, Form()],
     reference_number: Annotated[str, Form()] = "",
+    confirm: Annotated[str, Form()] = "",
 ):
     incident = _incident(db, incident_id)
     report = _report_of(db, incident, report_id, lock=True)
@@ -369,6 +386,20 @@ def submitted_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
             error=str(error),
             submit_form={"submitted_at": submitted_at, "reference_number": reference_number},
+        )
+    if confirm != "tak":
+        # nie do cofnięcia: najpierw podsumowanie z wynikiem „w terminie”, nic nie zapisane (F3)
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _report_page(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            _report_of(db, incident, report_id),
+            submit_form={"submitted_at": submitted_at, "reference_number": reference_number},
+            submit_confirm=moment,
         )
     db.commit()
     url = f"/incydenty/{incident.id}/raporty/{report.id}?info=przekazany"
@@ -500,6 +531,7 @@ def _report_page(
     info="",
     status_code=200,
     submit_form=None,
+    submit_confirm=None,
 ):
     content = current_content(db, report) if has_form(report) else report.content or {}
     entity = db.get(Entity, 1)
@@ -535,6 +567,7 @@ def _report_page(
         info=info,
         now_input=_now_input(now),
         submit_form=submit_form or {},
+        submit_confirm=submit_confirm,
         own=own,
         time_left=lambda due: time_left(due, now),
     )

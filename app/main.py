@@ -3,6 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
@@ -24,7 +25,7 @@ from app.api.deps import (
 )
 from app.db import get_db
 from app.models import Role, User, UserSession
-from app.services.register import State, list_incidents, time_left
+from app.services.register import TABS, in_tab, list_incidents, time_left
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -119,17 +120,24 @@ def create_app() -> FastAPI:
         """Rejestr incydentów – strona startowa Kierownika i Pracownika (moduł 5b)."""
         if user.role is Role.ADMIN:  # decyzja autora: Administrator od razu w swoim panelu
             return RedirectResponse("/admin/uzytkownicy", status_code=303)
-        state = State(stan) if stan in set(State) else None
-        rows = list_incidents(
-            db, now=now, state=state, search=q, owner_id=user.id if moje else None
-        )
-        filters = {"stan": state, "q": q, "moje": moje}
+        tab = stan if stan in TABS else ""  # zły filtr = wszystkie
+        found = list_incidents(db, now=now, search=q, owner_id=user.id if moje else None)
+        extra = {"q": q} if q else {}
+        if moje:
+            extra["moje"] = "true"
+        tabs = [
+            (value, label, sum(in_tab(r, value) for r in found), urlencode({"stan": value} | extra))
+            for value, label in TABS.items()
+        ]
+        rows = [r for r in found if in_tab(r, tab)]
+        filters = {"stan": tab, "q": q, "moje": moje}
         return render(
             request,
             "index.html",
             session,
             rows=rows,
             filters=filters,
+            tabs=tabs,
             now=now,
             time_left=lambda due: time_left(due, now),
         )

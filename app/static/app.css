@@ -38,6 +38,7 @@
   color-scheme: light;
 }
 
+@media screen { /* druk zawsze w barwach jasnych – ciemny motyw tylko na ekranie */
 :root[data-theme="dark"] {
   --bg: #111513;
   --surface: #1a1f1d;
@@ -62,6 +63,7 @@
   --ok: #8fd1a8;
   --ok-soft: #1d3326;
   color-scheme: dark;
+}
 }
 
 * { box-sizing: border-box; }
@@ -93,6 +95,7 @@ h2 {
 }
 
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.topbar :focus-visible, .menu :focus-visible { outline-color: var(--court-ink); } /* na zieleni szyny */
 
 /* --- pola i przyciski ---------------------------------------------------------------------- */
 
@@ -260,18 +263,20 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .menu ul { list-style: none; margin: 0; padding: 0; }
 .menu a, .menu .soon {
   display: block;
-  padding: .6rem 1.25rem;
+  padding: .625rem 1.25rem; /* 10 + 24 + 10 = 44 px (ocena F24) */
   color: var(--court-ink);
   text-decoration: none;
-  font-size: .9375rem;
+  font-size: var(--fs-m);
 }
 .menu a:hover { background: var(--court-line); }
 .menu a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 700; }
+:root[data-theme="dark"] .menu a[aria-current="page"] { background: var(--court-ink); color: var(--court); }
 .menu .soon { color: var(--court-mute); }
 .menu .soon small { display: block; font-size: var(--fs-s); }
 .menu hr { border: 0; border-top: 1px solid var(--court-line); margin: .6rem 1.25rem; }
 .menu-closed .menu { margin-left: calc(-1 * var(--menu-width)); }
 .menu .btn-plain { color: var(--court-ink); border-color: var(--court-mute); }
+.menu .btn-plain:hover { background: var(--court-line); } /* nie jasne tło pod białym napisem */
 
 .content { flex: 1; min-width: 0; padding: 1.75rem clamp(1rem, 3vw, 2.25rem); }
 .panel {
@@ -280,6 +285,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--surface);
   border: 1px solid var(--rule);
 }
+/* wokanda leży wprost na tle – bez ramki w ramce (przegląd I19) */
+.panel.docket-page { padding: 0; background: none; border: 0; }
 
 /* tabele – arkusz wokandy */
 .table-wrap { overflow-x: auto; }
@@ -291,7 +298,6 @@ th {
   letter-spacing: .08em;
   text-transform: uppercase;
   border-bottom: 2px solid var(--rule);
-  white-space: nowrap;
 }
 td form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: 0 0 .5rem; }
 td form label { font-weight: 500; }
@@ -342,10 +348,35 @@ td input { width: 9rem; }
 .sheet { border: 1px solid var(--rule); }
 .sig, .sig a { font-weight: 700; white-space: nowrap; }
 .docket td.when { width: 7.5rem; font-weight: 700; }
-.docket td.case { min-width: 15rem; }
+.docket td.case { min-width: 12rem; }
 .row-meta { display: block; font-size: var(--fs-s); color: var(--muted); }
 .dl-row-przekroczony td.when { color: var(--late); }
 .dl-row-zblizajacy td.when { color: var(--soon); }
+/* telefon: każdy wiersz wokandy to karta – termin i stan na górze, sprawa, potem reszta
+   z podpisami (ocena F23); na komputerze tabela bez zmian */
+@media (max-width: 760px) {
+  .docket thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .docket, .docket tbody { display: block; }
+  .docket tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .15rem .75rem;
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .docket tr:last-child { border-bottom: 0; }
+  .docket td { display: block; padding: 0; border: 0; }
+  .docket td.when { width: auto; grid-area: 1 / 1; }
+  .docket td.dl { grid-area: 1 / 2; text-align: right; } /* stan terminu obok daty */
+  .docket td.sig, .docket td.case, .docket td.rep, .docket td.st, .docket td.own { grid-column: 1 / -1; }
+  .docket td.sig { margin-top: .35rem; }
+  .docket td.case { min-width: 0; }
+  .docket td.rep, .docket td.st, .docket td.own { font-size: var(--fs-s); }
+  .docket td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  }
+}
 
 .deadline { font-size: var(--fs-s); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .deadline small { display: block; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
@@ -384,21 +415,29 @@ td input { width: 9rem; }
 .due-what b { font-weight: 700; }
 .due-meta { display: block; font-size: var(--fs-s); color: var(--muted); }
 .due-state { font-weight: 700; color: var(--text); }
-.due-przekroczony { border-color: var(--late); background: var(--late-soft); }
+.due-przekroczony { border-color: var(--late); }
 .due-przekroczony .due-time strong, .due-przekroczony .due-state { color: var(--late); }
-.due-zblizajacy { border-color: var(--soon); background: var(--soon-soft); }
+.due-zblizajacy { border-color: var(--soon); }
 .due-zblizajacy .due-time strong, .due-zblizajacy .due-state { color: var(--soon); }
 @media (max-width: 760px) {
   .due { grid-template-columns: 1fr; gap: .5rem; }
   .due .btn { justify-self: start; }
 }
 
+/* potwierdzenie przed zapisem, którego nie da się cofnąć (ocena F3, F4) */
+.confirm { scroll-margin-top: calc(var(--bar-h) + 1rem); margin: 1rem 0 1.25rem; padding: 1rem 1.25rem; background: var(--surface); border: 2px solid var(--rule); }
+.confirm h3 { margin: 0 0 .75rem; font-size: var(--fs-m); }
+.confirm .facts { margin-bottom: .75rem; }
+.confirm form { margin: .75rem 0 .5rem; }
+
 /* --- incydent: szczegóły ------------------------------------------------------------------------ */
 .case-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .9rem; margin: 0 0 .5rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 1.25rem 0; border-bottom: 2px solid var(--rule); }
-.tabs a { padding: .55rem 1rem; color: var(--text); text-decoration: none; font-weight: 600; margin-bottom: -2px; border-bottom: 4px solid transparent; }
+.tabs a { padding: .625rem 1rem; color: var(--text); text-decoration: none; font-weight: 600; margin-bottom: -2px; border-bottom: 4px solid transparent; }
 .tabs a:hover { background: var(--surface-2); }
 .tabs a[aria-current="page"] { border-bottom-color: var(--court); font-weight: 700; }
+.state-tabs { margin-top: 1rem; }
+.state-tabs .count { font-weight: 500; font-variant-numeric: tabular-nums; }
 :root[data-theme="dark"] .tabs a[aria-current="page"] { border-bottom-color: var(--link); }
 .facts { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: .5rem 1.5rem; margin: 0; }
 .facts dt { font-size: var(--fs-s); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding-top: .15rem; }
@@ -410,6 +449,8 @@ td input { width: 9rem; }
 @media (max-width: 760px) {
   .facts { grid-template-columns: 1fr; gap: .1rem; }
   .facts dd { margin-bottom: .6rem; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; } /* jeden rząd zakładek, przewijany */
+  .tabs a { white-space: nowrap; padding: .625rem .7rem; }
 }
 
 /* --- zmiana statusu, klasyfikacja ------------------------------------------------------------ */
@@ -453,6 +494,9 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
   border: 1px solid var(--rule);
   box-shadow: 0 6px 18px rgb(0 0 0 / .18);
 }
+/* obszar dotyku 44 px wokół małej ikonki (ocena F24) – widoczna ikonka bez zmian */
+.info-btn { position: relative; }
+.info-btn::after { content: ""; position: absolute; inset: -.775rem; }
 .info:hover .info-tip, .info:focus-within .info-tip { display: block; }
 .choice .field-head label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
 .choice input[type="checkbox"], .choice input[type="radio"] { display: inline-block; }

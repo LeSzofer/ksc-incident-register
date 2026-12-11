@@ -9,7 +9,7 @@ from app.models import Entity, Report
 from app.services.deadlines import DeadlineStatus, EntityType, ReportType, local_to_utc
 from app.services.incident_workflow import IncidentStatus, TransitionRequest
 from app.services.incidents import change_status, classify, mark_submitted, register_incident
-from app.services.register import State, list_incidents
+from app.services.register import in_tab, list_incidents
 from tests.web import make_user
 
 S = IncidentStatus
@@ -176,15 +176,17 @@ def test_wokanda_przekroczone_przed_biegnacymi(db):
 
 
 @pytest.mark.parametrize(
-    ("state", "title"),
+    ("tab", "titles"),
     [
-        (State.W_TOKU, "DDoS portalu klienta"),
-        (State.ZAMKNIETE, "Phishing 100%_test"),
-        (State.ODRZUCONE, "Fałszywy alarm IDS"),
+        ("w-toku", ["DDoS portalu klienta"]),
+        ("zamkniete", ["Phishing 100%_test"]),
+        ("odrzucone", ["Fałszywy alarm IDS"]),
+        ("zalegle", []),  # zamknięty niesklasyfikowany – nic do przekazania
     ],
 )
-def test_filtr_stanu(db, three, state, title):
-    assert _titles(list_incidents(db, now=DETECTED, state=state)) == [title]
+def test_zakladka_stanu(db, three, tab, titles):
+    rows = list_incidents(db, now=DETECTED)
+    assert _titles(r for r in rows if in_tab(r, tab)) == titles
 
 
 def test_szukaj_po_numerze_i_tytule(db, three):

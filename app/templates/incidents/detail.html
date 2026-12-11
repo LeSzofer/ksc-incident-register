@@ -62,14 +62,43 @@
 
   {% if targets %}
   {% set f = status_form or {} %}
-  <h2>Zmień status</h2>
+  <h2 id="zmien-status">Zmień status</h2>
+  {% if status_confirm %}
+  {% set closing = status_confirm == "ZAMKNIETY" %}
+  <div class="confirm" id="potwierdz" role="region" aria-labelledby="potwierdz-tytul">
+    <h3 id="potwierdz-tytul">{{ "Zamknąć incydent?" if closing else "Odrzucić jako fałszywy alarm?" }} Tego nie można cofnąć.</h3>
+    {% if closing %}
+    <p>Obsługa zostanie zakończona ({{ now | local }}), a danych incydentu nie będzie można już zmienić.</p>
+    {% if pending %}
+    <p><strong>Po zamknięciu nadal trzeba przekazać:</strong></p>
+    {{ pending_list() }}
+    {% endif %}
+    <dl class="facts"><dt>Wnioski</dt><dd class="text">{{ f.lessons_learned }}</dd></dl>
+    {% else %}
+    <p>Incydent zostanie odrzucony, a jego danych nie będzie można już zmienić.</p>
+    <dl class="facts">
+      <dt>Uzasadnienie</dt><dd class="text">{{ f.rejection_reason }}</dd>
+      {% if f.csirt_notice %}<dt>Informacja dla CSIRT</dt><dd class="text">{{ f.csirt_notice }}</dd>{% endif %}
+    </dl>
+    {% endif %}
+    <form method="post" action="/incydenty/{{ incident.id }}/status">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% for key in ("target", "lessons_learned", "rejection_reason", "csirt_notice") %}
+      <input type="hidden" name="{{ key }}" value="{{ f[key] }}">
+      {% endfor %}
+      <input type="hidden" name="confirm" value="tak">
+      <button type="submit" class="btn-decision">{{ "Tak, zamknij incydent" if closing else "Tak, odrzuć incydent" }}</button>
+    </form>
+    <p class="hint">Coś się nie zgadza? Popraw dane w formularzu poniżej i wyślij ponownie.</p>
+  </div>
+  {% endif %}
   <div class="status-actions">
     {% for target in targets %}
     {% set backward = target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY" %}
     {% if target.value == "SKLASYFIKOWANY" %}
       <p><a class="btn btn-accept" href="?zakladka=analiza">Sklasyfikuj (zakładka Analiza)</a></p>
     {% else %}
-    <form method="post" action="/incydenty/{{ incident.id }}/status" class="status-form">
+    <form method="post" action="/incydenty/{{ incident.id }}/status{{ '#potwierdz' if target.value in ('ZAMKNIETY', 'ODRZUCONY') }}" class="status-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="target" value="{{ target.value }}">
       {% if backward %}

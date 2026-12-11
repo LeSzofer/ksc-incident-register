@@ -33,6 +33,7 @@ def test_wiersz_z_kolorem_stanu_i_terminem(employee_web, db):
     assert 'aria-label="Najbliższy termin"' in page and "zostało" in page  # pasek wokandy
     assert "Wczesne ostrzeżenie" in page and "05.12.2026 08:15" in page  # 04.12 08:15 + 24 h
     assert "termin biegnie" in page  # nie „w toku” – to nazwa stanu incydentu
+    assert 'class="own" data-label="Opiekun"' in page  # podpis pola w karcie na telefonie (F23)
 
 
 def test_przekroczony_termin_wyrozniony(employee_web, db, clock):
@@ -49,11 +50,25 @@ def test_filtry_w_adresie(employee_web, db):
     db.flush()
     page = employee_web.get("/?stan=odrzucone").text
     assert "Fałszywy alarm IDS" in page and "DDoS portalu" not in page
-    assert '<option value="odrzucone" selected>' in page
+    tab = 'href="/?stan=odrzucone" aria-current="page">Odrzucone <span class="count">(1)</span>'
+    assert tab in page
     page = employee_web.get("/?q=ddos").text
     assert "DDoS portalu" in page and "Fałszywy alarm" not in page
     assert "Brak incydentów spełniających filtry" in employee_web.get("/?moje=true").text
     assert "DDoS portalu" in employee_web.get("/?stan=cokolwiek").text  # zły filtr = wszystkie
+    page = employee_web.get("/?q=ddos&moje=true").text  # zakładki zachowują wyszukiwanie
+    assert 'href="/?stan=w-toku&amp;q=ddos&amp;moje=true"' in page
+
+
+def test_zakladka_zalegle_raporty(employee_web, db):
+    incident = _serious(db)
+    incident.status = IncidentStatus.ZAMKNIETY  # zamknięty, wczesne ostrzeżenie nieprzekazane
+    register_incident(db, title="DDoS portalu", detected_at=DETECTED)
+    db.flush()
+    page = employee_web.get("/?stan=zalegle").text
+    assert "Ransomware SCADA" in page and "DDoS portalu" not in page
+    assert "Zamknięty – raport czeka" in page
+    assert 'aria-current="page">Zaległe raporty <span class="count">(1)</span>' in page
 
 
 def test_kierownik_widzi_caly_rejestr(web, db, clock):

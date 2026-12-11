@@ -93,6 +93,35 @@
     setInterval(tick, 15000);
   }
 
+  // Dymek (i) liczony względem okna (position: fixed): tabela z przewijaniem go nie przytnie,
+  // a przy krawędzi ekranu dosuwa się do środka albo otwiera pod ikonką (ocena F12).
+  // Bez skryptu dymek zostaje w zwykłym miejscu nad ikonką.
+  function placeTip(info) {
+    const tip = info.querySelector(".info-tip");
+    const button = info.querySelector(".info-btn");
+    if (!tip || !button || getComputedStyle(tip).display === "none") return;
+    const gap = 8;
+    tip.style.position = "fixed";
+    const b = button.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(gap, b.left - gap), innerWidth - t.width - gap);
+    const above = b.top - t.height - gap;
+    tip.style.left = `${Math.max(gap, left)}px`;
+    tip.style.top = `${above >= gap ? above : b.bottom + gap}px`;
+    tip.style.bottom = "auto";
+  }
+  const openTip = () => document.querySelector(".info:hover, .info:focus-within");
+  for (const type of ["mouseover", "focusin"]) {
+    document.addEventListener(type, (event) => {
+      const info = event.target.closest?.(".info");
+      if (info) placeTip(info);
+    });
+  }
+  document.addEventListener("scroll", () => openTip() && placeTip(openTip()), {
+    capture: true,
+    passive: true,
+  });
+
   // Esc chowa wyjaśnienie (i) – zdejmuje fokus z ikonki (WCAG 1.4.13: treść da się zamknąć)
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && document.activeElement?.classList.contains("info-btn")) {
@@ -105,8 +134,21 @@
     if (event.target.closest("[data-print]")) window.print();
   });
 
+  // pole zależne (np. „które państwa” po „tak”) widoczne tylko przy tej odpowiedzi (ocena F20);
+  // bez skryptu pole zostaje widoczne, a serwer i tak czyści je przy innej odpowiedzi
+  function setupShowIf() {
+    for (const section of document.querySelectorAll("[data-show-if]")) {
+      const [name, value] = section.dataset.showIf.split("=");
+      const form = section.closest("form");
+      const sync = () => (section.hidden = form.elements[name]?.value !== value);
+      form.addEventListener("change", sync);
+      sync();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     setupTheme();
+    setupShowIf();
     setupMenu();
     setupReveal();
     setupClock();
