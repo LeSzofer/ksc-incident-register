@@ -51,9 +51,10 @@
   {% endif %}
 
   {% for field in fields %}
+  {% if field.group and (loop.first or field.group != loop.previtem.group) %}<h2 class="print-group">{{ field.group }}</h2>{% endif %}
   <section class="print-field">
-    <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
-    <p class="basis">{{ field.basis }}</p>
+    <h3>{{ field.heading }}</h3>
+    <p class="basis">{{ field.basis }}{% if field.quote %}: „{{ field.label }}”{% endif %}</p>
     {% set v = content[field.key] %}
     {% if field.kind == "entity" %}
       <p>{{ (v or {}).name or "–" }}; numer z właściwego rejestru: {{ (v or {}).registry_number or "–" }}; siedziba i adres: {{ (v or {}).address or "–" }}</p>

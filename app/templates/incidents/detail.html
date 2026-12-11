@@ -102,11 +102,11 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="target" value="{{ target.value }}">
       {% if backward %}
-        <span class="field-head"><label for="f-comment">Powód cofnięcia (wymagany)</label>{{ info_icon("backward") }}</span>
+        <span class="field-head"><label for="f-comment">Powód cofnięcia</label>{{ info_icon("backward") }}</span>
           <textarea id="f-comment" name="comment" rows="2" required>{{ f.comment if f.target == "ANALIZA" else "" }}</textarea>
         <button type="submit" class="btn-fix">Cofnij do analizy</button>
       {% elif target.value == "ZAMKNIETY" %}
-        <span class="field-head"><label for="f-lessons">Wnioski po incydencie (wymagane)</label>{{ info_icon("lessons_learned") }}</span>
+        <span class="field-head"><label for="f-lessons">Wnioski po incydencie</label>{{ info_icon("lessons_learned") }}</span>
           <textarea id="f-lessons" name="lessons_learned" rows="3" required>{{ f.lessons_learned or "" }}</textarea>
         {% if pending %}
         <div class="notice" role="note">
@@ -116,7 +116,7 @@
         {% endif %}
         <button type="submit" class="btn-decision">Zamknij incydent</button>
       {% elif target.value == "ODRZUCONY" %}
-        <span class="field-head"><label for="f-rejection">Uzasadnienie – dlaczego to fałszywy alarm (wymagane)</label>{{ info_icon("rejection_reason") }}</span>
+        <span class="field-head"><label for="f-rejection">Uzasadnienie – dlaczego to fałszywy alarm</label>{{ info_icon("rejection_reason") }}</span>
           <textarea id="f-rejection" name="rejection_reason" rows="2" required>{{ f.rejection_reason or "" }}</textarea>
         {% if submitted_any %}
         <span class="field-head"><label for="f-csirt-notice">Informacja przekazana CSIRT</label>{{ info_icon("csirt_notice") }}</span>
@@ -168,7 +168,7 @@
       <label><input type="radio" name="is_serious" value="tak" {{ "checked" if c.is_serious == "tak" }} required> tak – powstaną raporty do CSIRT</label>
       <label><input type="radio" name="is_serious" value="nie" {{ "checked" if c.is_serious == "nie" }}> nie</label>
     </fieldset>
-    <p><label>Uzasadnienie (wymagane) <textarea name="justification" rows="3" required>{{ c.justification or '' }}</textarea></label></p>
+    <p><label>Uzasadnienie <textarea name="justification" rows="3" required>{{ c.justification or '' }}</textarea></label></p>
     <button type="submit" class="btn-accept">Zapisz ocenę</button>
   </form>
   {% elif incident.status.value == "ZAREJESTROWANY" %}

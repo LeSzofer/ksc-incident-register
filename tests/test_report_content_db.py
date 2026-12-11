@@ -97,7 +97,7 @@ def test_tylko_osoba_zweryfikowana(db, setup):
 def test_inne_panstwa_wymagaja_listy(db, setup):
     report, user = setup["report"], setup["user"]
     save_content(db, report, by=user, data=_full(user) | {"other_states": "tak"})
-    assert any("których państw" in m for m in missing_fields(report))
+    assert any("Których państw" in m for m in missing_fields(report))
     save_content(
         db,
         report,

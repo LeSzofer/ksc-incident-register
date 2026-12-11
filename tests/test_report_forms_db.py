@@ -166,9 +166,8 @@ def test_koncowe_skutki_transgraniczne_wymagaja_opisu_przy_tak(db, notified):
     report = _report(db, notified["incident"], ReportType.FINAL)
     data = {"description": "opis", "threat": "ransomware", "measures": "segmentacja"}
     save_content(db, report, by=user, data=data | {"cross_border": "tak"})
-    assert any(
-        "jeżeli wystąpiły" in m for m in missing_fields(report, fields=fields_for(db, report))
-    )
+    gaps = missing_fields(report, fields=fields_for(db, report))
+    assert any("Opis skutków transgranicznych" in m for m in gaps)
     save_content(db, report, by=user, data=data | {"cross_border": "nie", "cross_border_desc": "x"})
     assert report.content["cross_border_desc"] is None
     _close(db, notified["incident"], NOTIFY_AT + timedelta(days=4))
@@ -304,7 +303,9 @@ def test_wydruk_z_oznaczeniem_tajemnicy(web, db, clock, notified):
         db, report, by=user, data={"description": "Szczegóły sieci OT", "secret_description": "tak"}
     )
     html = web.get(f"/incydenty/{incident.id}/raporty/{report.id}/druk").text
-    assert "Szczegółowy opis incydentu poważnego" in html and "art. 12a pkt 1 UKSC" in html
+    assert "Opis incydentu, zakłócenia i szkody" in html  # nagłówek w mianowniku (ocena F18)
+    assert "art. 12a pkt 1 UKSC: „szczegółowy opis incydentu poważnego" in html  # słowo w słowo
+    assert '<h2 class="print-group">Opis i źródło</h2>' in html  # grupa pól (ocena F17)
     assert "Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC" in html
     assert "Szkic – nieprzekazany" in html and "data-print" in html
 
@@ -376,7 +377,7 @@ def test_zamkniecie_przypomina_o_zaleglych_raportach(web, db, clock, notified):
     page = web.get(report_url).text
     assert "Przekazuje się po zakończeniu obsługi" in page  # końcowe – bez formularza „przekazany”
     assert 'name="reference_number"' not in page
-    assert "zakladka=raporty\">Przejdź do raportów incydentu" in page  # dalszy krok (ocena F21)
+    assert 'zakladka=raporty">Przejdź do raportów incydentu' in page  # dalszy krok (ocena F21)
     _close(db, incident, NOTIFY_AT + timedelta(hours=1))
     page = web.get(f"/incydenty/{incident.id}").text
     assert "nadal czekają na przekazanie" in page and "termin biegnie" in page

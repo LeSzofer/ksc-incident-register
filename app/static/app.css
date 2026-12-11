@@ -504,7 +504,9 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
 /* --- treść raportu ------------------------------------------------------------------------------ */
 .report-form { max-width: 48rem; }
 .report-field { padding: 1rem 0; border-bottom: 1px solid var(--line); }
-.report-field h2 { margin: 0 0 .15rem; padding: 0; border: 0; font-size: var(--fs-m); line-height: 1.4; letter-spacing: 0; text-transform: none; }
+.report-field h3 { margin: 0 0 .15rem; font-size: var(--fs-m); line-height: 1.4; }
+.report-field h3 .opt { font-weight: 400; color: var(--muted); }
+.report-form .form-group { margin: 2rem 0 0; } /* grupa pól (ocena F17) – nagłówek jak sekcja */
 .report-field .hint { margin: 0 0 .6rem; }
 label.secret { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; font-weight: 500; }
 label.secret input { width: 1rem; height: 1rem; margin: 0; display: inline-block; accent-color: var(--late); }
@@ -530,7 +532,8 @@ details.status-form summary { cursor: pointer; font-weight: 700; }
 .print-page h1 { margin: .2rem 0; }
 .print-page .print-meta { margin: .2rem 0 .8rem; color: var(--muted); }
 .print-field { padding: .6rem 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
-.print-field h2 { font-size: .95rem; margin: 0; padding: 0; border: 0; letter-spacing: 0; text-transform: none; }
+.print-field h2, .print-field h3 { font-size: var(--fs-m); margin: 0; padding: 0; border: 0; letter-spacing: 0; text-transform: none; }
+.print-group { margin: 1.25rem 0 0; }
 .print-field .basis { font-size: var(--fs-s); color: var(--muted); margin: 0 0 .3rem; }
 .print-secret { display: inline-block; margin-top: .3rem; padding: .05rem .4rem; border: 1.5px solid var(--late); color: var(--late); font-weight: 700; font-size: var(--fs-s); }
 .print-actions { display: flex; gap: .75rem; margin-bottom: 1.25rem; }

@@ -9,13 +9,13 @@
   <form method="post" action="/incydenty/{{ incident.id }}/edycja">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required></label></p>
-    <p><label>Opis <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
-    <p><span class="field-head"><label for="f-occurred">Moment wystąpienia, jeśli znany</label>{{ info_icon("occurred_at") }}</span>
+    <p><label>Opis (opcjonalnie) <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
+    <p><span class="field-head"><label for="f-occurred">Moment wystąpienia (opcjonalnie – jeśli znany)</label>{{ info_icon("occurred_at") }}</span>
       <input id="f-occurred" type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></p>
     <p><span class="field-head"><label for="f-detected">Moment wykrycia (czas polski)</label>{{ info_icon("detected_at") }}</span>
       <input id="f-detected" type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></p>
-    <p><span class="field-head"><label for="f-reason">Powód zmiany momentu wykrycia</label>{{ info_icon("detected_change_reason") }}</span>
-      <textarea id="f-reason" name="reason" rows="2" placeholder="wymagany tylko przy zmianie momentu wykrycia">{{ form.reason or '' }}</textarea></p>
+    <p><span class="field-head"><label for="f-reason">Powód zmiany momentu wykrycia (tylko przy jego zmianie)</label>{{ info_icon("detected_change_reason") }}</span>
+      <textarea id="f-reason" name="reason" rows="2">{{ form.reason or '' }}</textarea></p>
     {% if owner_editable %}
     <p><span class="field-head"><label for="f-owner">Opiekun</label>{{ info_icon("owner") }}</span>
       <select id="f-owner" name="owner_id">

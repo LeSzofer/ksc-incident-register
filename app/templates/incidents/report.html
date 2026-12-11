@@ -2,9 +2,13 @@
 {% block title %}{{ report_name }} – {{ incident.number }} – System rejestrowania incydentów{% endblock %}
 {% macro secret_box(field) %}
   {% if field.secret %}
-  <label class="secret"><input type="checkbox" name="secret_{{ field.key }}" value="tak" {{ "checked" if form.secret.get(field.key) }}> tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</label>
+  <label class="secret"><input type="checkbox" name="secret_{{ field.key }}" value="tak" {{ "checked" if form.secret.get(field.key) }}> tajemnica prawnie chroniona</label>
   {% endif %}
 {% endmacro %}
+{# podstawa pod nagłówkiem pola: przepis i jego brzmienie słowo w słowo (ocena F18) #}
+{% macro basis_line(field) -%}
+  {{ field.basis }}{% if field.quote %}: „{{ field.label }}”{% endif %}{% if field.required_if %} – wymagane przy odpowiedzi „tak”{% endif %}
+{%- endmacro %}
 {% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone }}, {{ p.email }}{% else %}–{% endif %}{% endmacro %}
 {% block content %}
   {% from "_due.html" import due_strip %}
@@ -38,10 +42,14 @@
 
   <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if editable %}<p class="hint">Pola bez dopisku „opcjonalnie” są obowiązkowe. Zaznaczenie „tajemnica prawnie chroniona” oznacza treść pola w raporcie (art. 12 ust. 8 UKSC).</p>{% endif %}
     {% for field in fields %}
+    {% if field.group and (loop.first or field.group != loop.previtem.group) %}
+    <h2 class="form-group">{{ field.group }}</h2>
+    {% endif %}
     <section class="report-field"{% if editable and field.required_if %} data-show-if="{{ field.required_if[0] }}={{ field.required_if[1] }}"{% endif %}>
-      <h2>{{ field.label[:1] | upper }}{{ field.label[1:] }}</h2>
-      <p class="hint">{{ field.basis }}{% if field.required_if %} – wymagane, gdy wyżej zaznaczono „tak”{% elif not field.required and field.kind in ("text", "textarea") %} – pole opcjonalne{% endif %}</p>
+      <h3 id="pole-{{ field.key }}">{{ field.heading }}{% if field.optional and editable %} <span class="opt">(opcjonalnie)</span>{% endif %}</h3>
+      <p class="hint">{{ basis_line(field) }}</p>
 
       {% if field.kind == "entity" %}
         {% set e = content.entity or {} %}
@@ -84,7 +92,7 @@
         <p class="hint">Brak zmian danych z ust. 1 od przekazanego wczesnego ostrzeżenia (albo nie było wczesnego ostrzeżenia).</p>
         {% endif %}
         {% if editable %}
-        <textarea name="changes_note" rows="3" aria-label="Uwagi do aktualizacji">{{ form.changes_note or "" }}</textarea>
+        <textarea name="changes_note" rows="3" aria-label="Uwagi do aktualizacji (opcjonalnie)">{{ form.changes_note or "" }}</textarea>
         {{ secret_box(field) }}
         {% elif content.changes_note %}
         <p class="text">{{ content.changes_note }}</p>
@@ -118,9 +126,9 @@
       {% else %}
         {% if editable %}
           {% if field.kind == "textarea" %}
-          <textarea name="{{ field.key }}" rows="4" aria-label="{{ field.label }}">{{ form[field.key] or "" }}</textarea>
+          <textarea name="{{ field.key }}" rows="4" aria-labelledby="pole-{{ field.key }}">{{ form[field.key] or "" }}</textarea>
           {% else %}
-          <input name="{{ field.key }}" value="{{ form[field.key] or '' }}" maxlength="500" aria-label="{{ field.label }}">
+          <input name="{{ field.key }}" value="{{ form[field.key] or '' }}" maxlength="500" aria-labelledby="pole-{{ field.key }}">
           {% endif %}
           {{ secret_box(field) }}
         {% else %}
