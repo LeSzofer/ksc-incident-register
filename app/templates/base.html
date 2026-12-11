@@ -13,9 +13,6 @@
   {% macro item(href, label) %}
     <li><a href="{{ href }}"{% if request.url.path == href or request.url.path.startswith((href if href != "/" else "/incydenty") ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a></li>
   {% endmacro %}
-  {% macro soon(label) %}
-    <li><span class="soon">{{ label }}<small>w przygotowaniu</small></span></li>
-  {% endmacro %}
 
   <header class="topbar">
     <button id="menu-toggle" class="icon-btn" type="button" aria-controls="menu" aria-expanded="true" aria-label="Pokaż lub schowaj menu">
@@ -39,10 +36,10 @@
           {{ item("/admin/podmiot", "Dane podmiotu") }}
         {% else %}
           {{ item("/", "Wokanda") }}
-          {{ soon("Notatki") }}
           {{ item("/podmiot", "Dane o firmie") }}
-          <li><a href="/podmiot#csirt">Dane CSIRT</a></li>
-          <li><a href="/podmiot#iod">Inspektor ochrony danych</a></li>
+          {# części strony „Dane o firmie” – wcięte, żeby nie udawały osobnych stron (ocena F30) #}
+          <li class="sub"><a href="/podmiot#csirt">Dane CSIRT</a></li>
+          <li class="sub"><a href="/podmiot#iod">Inspektor ochrony danych</a></li>
           {% if user.role.value == "KIEROWNIK" %}
             <li><hr></li>
             {{ item("/kierownik/uzytkownicy", "Weryfikacja użytkowników") }}

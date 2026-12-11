@@ -51,7 +51,7 @@ def test_administrator_trafia_do_panelu(web, db):
 @pytest.mark.parametrize(
     ("role", "present", "absent"),
     [
-        (Role.PRACOWNIK, ["Wokanda", "Notatki", "Dane CSIRT"], ["Zmień PIN"]),
+        (Role.PRACOWNIK, ["Wokanda", "Dane CSIRT"], ["Zmień PIN", "Notatki"]),
         (Role.KIEROWNIK, ["Wokanda", "Weryfikacja użytkowników", "Zmień PIN"], []),
     ],
 )
