@@ -16,7 +16,7 @@
   function setupTheme() {
     for (const button of document.querySelectorAll(".theme-toggle")) {
       const label = () =>
-        (button.textContent = root.dataset.theme === "dark" ? "Motyw jasny" : "Motyw ciemny");
+        (button.textContent = root.dataset.theme === "dark" ? "Przełącz na jasny" : "Przełącz na ciemny");
       label();
       button.addEventListener("click", () => {
         root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";

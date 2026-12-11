@@ -20,8 +20,8 @@
       <tr>
         <td>{{ u.first_name }} {{ u.last_name }}</td>
         <td>{{ ROLE_NAMES[u.role] }}</td>
-        <td>{{ u.phone }}</td>
-        <td>{{ u.email }}</td>
+        <td>{{ u.phone | phone }}</td>
+        <td>{{ u.email | email }}</td>
         <td>
           {% if u.role not in verifiable %}nie dotyczy
           {% elif u.is_verified %}potwierdzone {{ u.verified_at | local }}

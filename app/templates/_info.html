@@ -3,7 +3,7 @@
     jako opis przycisku (aria-describedby), a nie jako część etykiety pola. -#}
 {% macro info_icon(key, suffix="") -%}
 <span class="info">
-  <button type="button" class="info-btn" aria-label="Wyjaśnienie" aria-describedby="info-{{ key }}{{ suffix }}">i</button>
+  <button type="button" class="info-btn" aria-label="Wyjaśnienie: {{ HELP_NAMES[key] }}" aria-describedby="info-{{ key }}{{ suffix }}">i</button>
   <span class="info-tip" role="tooltip" id="info-{{ key }}{{ suffix }}">{{ HELP[key] }}</span>
 </span>
 {%- endmacro %}

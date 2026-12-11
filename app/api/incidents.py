@@ -28,6 +28,7 @@ from app.models import (
     UserSession,
 )
 from app.services.deadlines import local_to_utc
+from app.services.display import history_rows
 from app.services.incident_workflow import IncidentStatus, TransitionRequest, allowed_transitions
 from app.services.incidents import (
     EDITABLE_STATUSES,
@@ -189,7 +190,7 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
     } | extra
     if tab == "historia":
         report_ids = [r.id for r in reports]
-        context["log"] = db.execute(
+        log = db.execute(
             select(AuditLog, User)
             .outerjoin(User, AuditLog.user_id == User.id)
             .where(
@@ -200,6 +201,15 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
             )
             .order_by(AuditLog.id.desc())
         ).all()
+        owner_ids = {
+            v for entry, _ in log for v in entry.changes.get("owner_id", []) if isinstance(v, int)
+        }
+        people = {
+            u.id: f"{u.first_name} {u.last_name}"
+            for u in db.scalars(select(User).where(User.id.in_(owner_ids)))
+        }
+        names = {r.id: REPORT_NAMES[r.report_type] for r in reports}
+        context["history"] = history_rows(log, names, people)
     return render(request, "incidents/detail.html", session, status_code=status_code, **context)
 
 

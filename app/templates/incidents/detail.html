@@ -293,18 +293,14 @@
     <table>
       <thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th><th>Zmiany</th></tr></thead>
       <tbody>
-        {% for entry, who in log %}
+        {% for row in history %}
         <tr>
-          <td class="nowrap">{{ entry.at | local }}</td>
-          <td>{{ who.first_name ~ " " ~ who.last_name if who else "system" }}</td>
-          <td>{{ AUDIT_ACTIONS.get(entry.action, entry.action) }} {{ "raport" if entry.table_name == "report" else "incydent" }}</td>
+          <td class="nowrap">{{ row.at | local }}</td>
+          <td>{{ row.who }}</td>
+          <td>{{ row.what }}</td>
           <td>
-            <ul class="changes">
-              {% for field, (before, after) in entry.changes.items() if field not in ("id", "number", "incident_id", "created_at") %}
-              <li>{{ FIELD_LABELS.get(field, field) }}: {% if entry.action == "UPDATE" %}{{ before | audit_value }} → {% endif %}{{ after | audit_value }}</li>
-              {% endfor %}
-            </ul>
-            {% if entry.comment %}<p class="hint">{{ entry.comment }}</p>{% endif %}
+            {% if row.changes %}<ul class="changes">{% for item in row.changes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+            {% if row.comment %}<p class="hint">{{ row.comment }}</p>{% endif %}
           </td>
         </tr>
         {% endfor %}
