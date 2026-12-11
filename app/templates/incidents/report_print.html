@@ -10,6 +10,10 @@
   {% if missing and not report.submitted_at %}
   <p role="alert" class="no-print">Raport niekompletny – brakuje {{ missing | length }} pól obowiązkowych (lista na stronie raportu).</p>
   {% endif %}
+  {% if not report.submitted_at %}
+  <p class="print-draft">Szkic – nie przekazano do CSIRT</p>
+  <p class="print-draft-mark" aria-hidden="true">SZKIC</p>
+  {% endif %}
   <header>
     <p class="print-meta">{{ incident.number }} · {{ incident.title }}</p>
     <h1>{{ report_name }}</h1>

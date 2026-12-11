@@ -81,10 +81,21 @@ def change_pin(db: Session, user: User, current_pin: str, new_pin: str) -> None:
 
 def verify_user(db: Session, manager: User, user: User, pin: str, *, now: datetime) -> None:
     """Kierownik potwierdza PIN-em dane kontaktowe użytkownika (także swoje)."""
-    if user.role not in VERIFIABLE_ROLES:
-        raise ValueError("Weryfikuje się tylko Kierowników i Pracowników")
-    if not user.is_active:
-        raise ValueError("Konto nieaktywne – najpierw je aktywuj")
+    verify_users(db, manager, [user], pin, now=now)
+
+
+def verify_users(db: Session, manager: User, users: list[User], pin: str, *, now: datetime) -> None:
+    """Kilka osób jednym PIN-em (ocena F26): najpierw sprawdzenie wszystkich, potem PIN raz –
+    potwierdza wszystkich albo nikogo."""
+    if not users:
+        raise ValueError("Zaznacz osoby, których dane potwierdzasz")
+    for user in users:
+        if user.role not in VERIFIABLE_ROLES:
+            raise ValueError("Weryfikuje się tylko Kierowników i Pracowników")
+        if not user.is_active:
+            raise ValueError("Konto nieaktywne – najpierw je aktywuj")
     check_pin(db, manager, pin)
-    user.verified_at, user.verified_by_id = to_utc(now, "Moment weryfikacji"), manager.id
+    moment = to_utc(now, "Moment weryfikacji")
+    for user in users:
+        user.verified_at, user.verified_by_id = moment, manager.id
     db.flush()

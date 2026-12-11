@@ -163,3 +163,44 @@ def test_opiekunem_tylko_aktywny_kierownik_lub_pracownik(owner_web, db, incident
         candidate = make_user(db, "nieaktywny", is_active=False)
     response = _edit(owner_web, incident, owner_id=str(candidate.id))
     assert response.status_code == 400 and "aktywny Kierownik albo Pracownik" in response.text
+
+
+# --- „Przejmij opiekę” (ocena F37, decyzja autora nr 17) -------------------------------------
+
+
+def _take_over(web, incident):
+    token = csrf_of(web.get(f"/incydenty/{incident.id}"))
+    return web.post(f"/incydenty/{incident.id}/opieka", data={"csrf_token": token})
+
+
+def test_kierownik_przejmuje_opieke(web, db, clock, incident):
+    manager = make_user(db, "kierownik", Role.KIEROWNIK, pin_hash="ustawiony")
+    login(web, "kierownik")
+    clock.now = NOW
+    assert "Przejmij opiekę" in web.get(f"/incydenty/{incident.id}").text
+    response = _take_over(web, incident)
+    assert response.headers["location"].endswith("info=opieka")
+    assert incident.owner_id == manager.id
+    page = web.get(f"/incydenty/{incident.id}?zakladka=historia").text
+    assert "opiekun: Jan Kowalski → Jan Kowalski" in page  # obie osoby testowe: Jan Kowalski
+    assert "Przejmij opiekę" not in web.get(f"/incydenty/{incident.id}").text  # już opiekun
+
+
+def test_pracownik_nie_przejmuje_cudzego(web, db, clock, incident, owner):
+    make_user(db, "inny")
+    login(web, "inny")
+    clock.now = NOW
+    assert "Przejmij opiekę" not in web.get(f"/incydenty/{incident.id}").text
+    response = _take_over(web, incident)
+    assert response.status_code == 400 and "Opiekuna zmienia Kierownik" in response.text
+    assert incident.owner_id == owner.id
+
+
+def test_historia_z_osoba_i_od_najnowszego(owner_web, db, incident, owner):
+    change_status(db, incident, S.ANALIZA, TransitionRequest(), at=NOW)
+    db.flush()
+    page = owner_web.get(f"/incydenty/{incident.id}?zakladka=historia").text
+    statuses = page.split("<h2>Statusy</h2>")[1].split("</ol>")[0]
+    assert statuses.index("Zarejestrowany → Analiza") < statuses.index(
+        "<strong>Zarejestrowany</strong>"
+    )

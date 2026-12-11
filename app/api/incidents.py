@@ -210,6 +210,24 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         }
         names = {r.id: REPORT_NAMES[r.report_type] for r in reports}
         context["history"] = history_rows(log, names, people)
+        # kto zmienił status / zarejestrował – z dziennika zmian (przejście nie ma pola osoby)
+        context["actors"] = {
+            ("rejestracja" if table == "incident" else record_id): f"{u.first_name} {u.last_name}"
+            for record_id, table, u in db.execute(
+                select(AuditLog.record_id, AuditLog.table_name, User)
+                .join(User, AuditLog.user_id == User.id)
+                .where(
+                    AuditLog.action == "INSERT",
+                    or_(
+                        and_(AuditLog.table_name == "incident", AuditLog.record_id == incident.id),
+                        and_(
+                            AuditLog.table_name == "status_transition",
+                            AuditLog.record_id.in_([t.id for t in incident.transitions]),
+                        ),
+                    ),
+                )
+            )
+        }
     return render(request, "incidents/detail.html", session, status_code=status_code, **context)
 
 
@@ -516,6 +534,40 @@ def edit_submit(
     return _back(incident, "podstawowe", "zapisano")
 
 
+@router.post("/{incident_id}/opieka", dependencies=[Depends(check_csrf)])
+def take_over_submit(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
+    """„Przejmij opiekę” jednym kliknięciem (ocena F37) – ta sama ścieżka co edycja, więc te same
+    zasady: Kierownik albo obecny opiekun (decyzja autora nr 17), incydent w toku."""
+    incident = _incident(db, incident_id)
+    try:
+        update_incident(
+            db,
+            incident,
+            by=session.user,
+            now=now,
+            title=incident.title,
+            description=incident.description or "",
+            detected_at=incident.detected_at,
+            occurred_at=incident.occurred_at,
+            owner_id=session.user_id,
+        )
+    except (ValueError, PermissionError) as error:
+        db.rollback()
+        incident = _incident(db, incident_id)
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            incident,
+            "podstawowe",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+        )
+    db.commit()
+    return _back(incident, "podstawowe", "opieka")
+
+
 # --- treść raportu (moduł 6b – pola wg ustawy) --------------------------------------------------
 
 
@@ -551,6 +603,7 @@ def _report_page(
         for r in report_deadlines(entity.entity_type if entity else None, incident, siblings, now)
         if r.report.id == report.id
     )
+    suggested: set[str] = set()  # pola wypełnione podpowiedzią – jeszcze niezapisane (F5)
     if form is None:
         form = {k: v for k, v in content.items() if isinstance(v, str)}
         for key in ("reporter", "contact"):
@@ -559,6 +612,7 @@ def _report_page(
         for key, value in suggestions(db, report).items():
             if not form.get(key):  # podpowiedź tylko do pustego pola
                 form[key] = value
+                suggested.add(key)
     return render(
         request,
         "incidents/report.html",
@@ -578,6 +632,7 @@ def _report_page(
         now_input=_now_input(now),
         submit_form=submit_form or {},
         submit_confirm=submit_confirm,
+        suggested=suggested,
         own=own,
         time_left=lambda due: time_left(due, now),
     )

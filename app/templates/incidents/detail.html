@@ -12,6 +12,12 @@
   <p class="case-line st-{{ state.value }}"><strong class="sig">{{ incident.number }}</strong>
     {% if state.value == "zamkniete" and pending %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ incident.status.label }}</span>{% endif %}
     <span class="hint">wykryto {{ incident.detected_at | local }} · opiekun {{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</span></p>
+  {% if user.role.value == "KIEROWNIK" and incident.owner_id != user.id and state.value == "w-toku" %}
+  <form method="post" action="/incydenty/{{ incident.id }}/opieka" class="take-over">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn-plain">Przejmij opiekę</button>
+  </form>
+  {% endif %}
   {% if next_due %}{{ next_strip(next_due, incident, time_left) }}{% endif %}
   {% set infos = {
     "nowy": "Incydent zarejestrowany. Jesteś jego opiekunem.",
@@ -19,6 +25,7 @@
     "klasyfikacja": "Ocena klasyfikacji zapisana.",
     "przekazany": "Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.",
     "zapisano": "Zmiany zapisane.",
+    "opieka": "Jesteś teraz opiekunem incydentu.",
   } %}
   {% if info in infos %}<p role="status">{{ infos[info] }}</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -284,13 +291,14 @@
   {% endif %}
 
   {% else %}
+  {# obie sekcje od najnowszego, z osobą (ocena F34) #}
   <h2>Statusy</h2>
-  <ol class="timeline">
-    <li><strong>Zarejestrowany</strong> <span class="hint">{{ incident.created_at | local }}</span></li>
-    {% for t in incident.transitions | sort(attribute="at") %}
-    <li><strong>{{ t.from_status.label }} → {{ t.to_status.label }}</strong> <span class="hint">{{ t.at | local }}</span>
+  <ol class="timeline" reversed>
+    {% for t in incident.transitions | sort(attribute="at", reverse=true) %}
+    <li><strong>{{ t.from_status.label }} → {{ t.to_status.label }}</strong> <span class="hint">{{ t.at | local }}{% if actors.get(t.id) %} · {{ actors[t.id] }}{% endif %}</span>
       {% if t.comment %}<br>{{ t.comment }}{% endif %}</li>
     {% endfor %}
+    <li><strong>Zarejestrowany</strong> <span class="hint">{{ incident.created_at | local }}{% if actors.get("rejestracja") %} · {{ actors["rejestracja"] }}{% endif %}</span></li>
   </ol>
   <h2>Dziennik zmian</h2>
   <div class="table-wrap">

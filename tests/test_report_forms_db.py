@@ -158,6 +158,19 @@ def test_podpowiedz_z_klasyfikacji_nie_udaje_zapisanej_tresci(db, case):
     assert "pkt 1 lit. b" in gaps  # dopóki nie zapisano – brak (spójnie z blokadą „przekazany”)
 
 
+def test_podpowiedz_oznaczona_na_stronie_raportu(web, db, clock, case):
+    from app.models import ClassificationAssessment
+
+    clock.now = DETECTED + timedelta(hours=2)
+    login(web)
+    assessment = db.scalars(select(ClassificationAssessment)).first()
+    assessment.affected_users = 20000
+    db.flush()
+    report = _report(db, case["incident"], ReportType.NOTIFICATION)
+    page = web.get(f"/incydenty/{case['incident'].id}/raporty/{report.id}").text
+    assert page.count('class="suggested"') == 1 and 'value="20000"' in page  # ocena F5
+
+
 # --- sprawozdanie końcowe (art. 12a) -------------------------------------------------------------
 
 
@@ -308,6 +321,7 @@ def test_wydruk_z_oznaczeniem_tajemnicy(web, db, clock, notified):
     assert '<h2 class="print-group">Opis i źródło</h2>' in html  # grupa pól (ocena F17)
     assert "Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC" in html
     assert "Szkic – nieprzekazany" in html and "data-print" in html
+    assert '<p class="print-draft">Szkic – nie przekazano do CSIRT</p>' in html  # ocena F29
 
 
 def test_strony_wniosku_i_postepu(web, db, clock, notified):
