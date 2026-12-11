@@ -105,8 +105,21 @@
     if (event.target.closest("[data-print]")) window.print();
   });
 
+  // pole zależne (np. „które państwa” po „tak”) widoczne tylko przy tej odpowiedzi (ocena F20);
+  // bez skryptu pole zostaje widoczne, a serwer i tak czyści je przy innej odpowiedzi
+  function setupShowIf() {
+    for (const section of document.querySelectorAll("[data-show-if]")) {
+      const [name, value] = section.dataset.showIf.split("=");
+      const form = section.closest("form");
+      const sync = () => (section.hidden = form.elements[name]?.value !== value);
+      form.addEventListener("change", sync);
+      sync();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     setupTheme();
+    setupShowIf();
     setupMenu();
     setupReveal();
     setupClock();

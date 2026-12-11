@@ -74,14 +74,29 @@ def test_cala_sciezka_obslugi(web_user, db, incident):
         "other_states": "nie",
     }
     assert _post(web_user, incident, f"raporty/{early.id}", **content).status_code == 303
+    # pierwszy krok: podsumowanie z wynikiem, nic nie zapisane (ocena F3)
     response = _post(web_user, incident, f"raporty/{early.id}/przekazany", **submit)
+    assert response.status_code == 200 and "Sprawdź przed zapisem" in response.text
+    assert "w terminie" in response.text and 'name="confirm" value="tak"' in response.text
+    assert early.submitted_at is None
+    response = _post(web_user, incident, f"raporty/{early.id}/przekazany", **submit, confirm="tak")
     assert response.headers["location"].endswith("info=przekazany")
     assert early.reference_number == "EW-2026-001"
 
     _status(web_user, incident, "OBSLUGA")
     assert _status(web_user, incident, "ZAMKNIETY").status_code == 400  # brak wniosków
-    _status(web_user, incident, "ZAMKNIETY", lessons_learned="Segmentacja sieci OT")
+    response = _status(web_user, incident, "ZAMKNIETY", lessons_learned="Segmentacja sieci OT")
+    assert "Zamknąć incydent? Tego nie można cofnąć." in response.text  # ocena F4
+    assert 'value="Segmentacja sieci OT"' in response.text
+    assert incident.status is S.OBSLUGA
+    _status(web_user, incident, "ZAMKNIETY", lessons_learned="Segmentacja sieci OT", confirm="tak")
     assert incident.status is S.ZAMKNIETY and incident.closed_at == NOW
+
+
+def test_odrzucenie_najpierw_podsumowanie(web_user, incident):
+    response = _status(web_user, incident, "ODRZUCONY", rejection_reason="Test penetracyjny")
+    assert response.status_code == 200 and "Odrzucić jako fałszywy alarm?" in response.text
+    assert incident.status is S.ZAREJESTROWANY  # nic nie zapisane bez potwierdzenia
 
 
 def test_przyciski_wg_statusu(web_user, incident):
@@ -115,6 +130,7 @@ def test_odrzucenie_po_przekazaniu_wymaga_informacji_dla_csirt(web_user, db, inc
         "ODRZUCONY",
         rejection_reason="Test penetracyjny",
         csirt_notice="Uzupełnienie: fałszywy alarm",
+        confirm="tak",
     )
     assert incident.status is S.ODRZUCONY
 

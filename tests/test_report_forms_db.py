@@ -376,6 +376,7 @@ def test_zamkniecie_przypomina_o_zaleglych_raportach(web, db, clock, notified):
     page = web.get(report_url).text
     assert "Przekazuje się po zakończeniu obsługi" in page  # końcowe – bez formularza „przekazany”
     assert 'name="reference_number"' not in page
+    assert "zakladka=raporty\">Przejdź do raportów incydentu" in page  # dalszy krok (ocena F21)
     _close(db, incident, NOTIFY_AT + timedelta(hours=1))
     page = web.get(f"/incydenty/{incident.id}").text
     assert "nadal czekają na przekazanie" in page and "termin biegnie" in page
@@ -418,8 +419,8 @@ def test_przekazanie_ze_strony_raportu(web, db, clock, notified):
     data = {"description": "opis", "threat": "ransomware", "measures": "segm."}
     data["cross_border"] = "nie"
     save_content(db, final, by=notified["user"], data=data)
-    ok = web.post(
-        f"{url}/przekazany",
-        data={"csrf_token": token, "submitted_at": "2026-12-05T15:00", "reference_number": "SK"},
-    )
+    form = {"csrf_token": token, "submitted_at": "2026-12-05T15:00", "reference_number": "SK"}
+    check = web.post(f"{url}/przekazany", data=form)
+    assert "Sprawdź przed zapisem" in check.text and final.submitted_at is None
+    ok = web.post(f"{url}/przekazany", data=form | {"confirm": "tak"})
     assert ok.status_code == 303 and ok.headers["location"] == f"{url}?info=przekazany"

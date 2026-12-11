@@ -48,8 +48,10 @@ def test_po_zamknieciu_osobne_pozycje():
 @pytest.mark.parametrize(
     ("delta", "text"),
     [
-        (timedelta(days=3, hours=2), "zostało 3 dni"),
-        (timedelta(days=1, hours=1), "zostało 1 dzień"),
+        (timedelta(days=3, hours=2), "zostało 3 dni 2 godz."),
+        (timedelta(days=1, hours=23, minutes=59), "zostało 1 dzień 23 godz."),
+        (timedelta(days=2), "zostało 2 dni"),
+        (timedelta(days=8, hours=5), "zostało 8 dni"),  # przy dłuższych samymi dniami
         (timedelta(hours=5, minutes=59), "zostało 5 godz."),
         (timedelta(seconds=20), "zostało 1 min"),
         (-timedelta(days=2), "minął 2 dni temu"),

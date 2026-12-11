@@ -60,6 +60,18 @@ def state_of(status: IncidentStatus) -> State:
     return next(state for state, statuses in STATE_STATUSES.items() if status in statuses)
 
 
+# Zakładki wokandy (przegląd I19): stany plus „zaległe raporty” – zamknięte, a raport nadal
+# do przekazania. Pusta wartość = wszystkie.
+OWED = "zalegle"
+TABS = {
+    "": "Wszystkie",
+    State.W_TOKU.value: "W toku",
+    OWED: "Zaległe raporty",
+    State.ZAMKNIETE.value: "Zamknięte",
+    State.ODRZUCONE.value: "Odrzucone",
+}
+
+
 @dataclass(frozen=True)
 class NextDeadline:
     report_name: str
@@ -198,6 +210,9 @@ def time_left(due: datetime, now: datetime) -> str:
     if left >= 86_400:
         days = int(left // 86_400)
         text = "1 dzień" if days == 1 else f"{days} dni"
+        hours = int(left % 86_400 // 3_600)
+        if days < 7 and hours:  # przy 24 h / 72 h liczy się każda godzina (przegląd I19)
+            text += f" {hours} godz."
     elif left >= 3_600:
         text = f"{int(left // 3_600)} godz."
     else:
@@ -248,15 +263,12 @@ def list_incidents(
     db: Session,
     *,
     now: datetime,
-    state: State | None = None,
     search: str = "",
     owner_id: int | None = None,
 ) -> list[Row]:
     """Wokanda: najpierw incydenty z terminem (od najwcześniejszego, więc przekroczone na górze),
     potem bez terminu – od najnowszego wykrycia (decyzja autora 08.12, kierunek „Wokanda”)."""
     query = select(Incident, User).outerjoin(User, Incident.owner_id == User.id)
-    if state is not None:
-        query = query.where(Incident.status.in_(STATE_STATUSES[state]))
     if search.strip():
         text = search.strip()
         query = query.where(
@@ -282,6 +294,13 @@ def list_incidents(
     ]
     # sort stabilny – w grupie bez terminu zostaje kolejność z zapytania (od najnowszego wykrycia)
     return sorted(result, key=lambda r: (r.next_deadline is None, _due_or_max(r.next_deadline)))
+
+
+def in_tab(row: Row, tab: str) -> bool:
+    state = state_of(row.incident.status)
+    if tab == OWED:
+        return state is State.ZAMKNIETE and row.next_deadline is not None
+    return not tab or state.value == tab
 
 
 def _due_or_max(deadline: NextDeadline | None) -> datetime:
