@@ -18,7 +18,7 @@
     <p class="print-meta">{{ incident.number }} · {{ incident.title }}</p>
     <h1>{{ report_name }}</h1>
     <p class="print-meta">
-      {% if report.submitted_at %}Przekazano {{ report.submitted_at | local }} systemem z art. 46 ust. 1 UKSC, nr referencyjny {{ report.reference_number }}{% else %}Szkic – nieprzekazany{% endif %}
+      {% if report.submitted_at %}Przekazano {{ report.submitted_at | local }} systemem z art. 46 ust. 1 UKSC, nr referencyjny {{ report.reference_number }}{% else %}Wydruk z {{ now | local }}{% endif %}
     </p>
   </header>
 

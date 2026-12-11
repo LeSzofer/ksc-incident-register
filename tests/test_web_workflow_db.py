@@ -214,3 +214,36 @@ def test_usluga_odmawia_niezweryfikowanemu(db, incident):
     with pytest.raises(PermissionError, match="zweryfikowany"):
         mark_submitted(db, report, at=NOW, reference_number="EW-1", by=unverified)
     assert db.get(Incident, incident.id).status is S.SKLASYFIKOWANY
+
+
+# --- poprawki po ocenie wyglądu 28/40 (11.12.2026) ----------------------------------------------
+
+
+def test_zarejestrowany_prowadzi_do_rozpoczecia_analizy(web_user, db, incident):
+    page = web_user.get(f"/incydenty/{incident.id}").text
+    assert f'href="/incydenty/{incident.id}#zmien-status">Rozpocznij analizę' in page  # F3
+    tab = web_user.get(f"/incydenty/{incident.id}?zakladka=analiza").text
+    assert 'name="target" value="ANALIZA"' in tab  # przycisk w pustym stanie zakładki
+    response = _status(web_user, incident, "ANALIZA")
+    assert "zakladka=analiza" in response.headers["location"]  # od razu do oceny
+
+
+def test_alternatywy_statusu_zwiniete(web_user, db, incident):
+    _status(web_user, incident, "ANALIZA")
+    _classify(web_user, incident)
+    page = web_user.get(f"/incydenty/{incident.id}").text
+    actions = page.split('<div class="status-actions">')[1]
+    assert actions.index("Rozpocznij obsługę") < actions.index("<details")  # naprzód pierwsze (F4)
+    assert "<summary>Cofnij do analizy…</summary>" in actions
+    assert "<summary>Odrzuć jako fałszywy alarm…</summary>" in actions
+
+
+def test_braki_raportu_z_odnosnikami(web_user, db, incident):
+    _status(web_user, incident, "ANALIZA")
+    _classify(web_user, incident)
+    early = _report(db, incident, ReportType.EARLY_WARNING)
+    page = web_user.get(f"/incydenty/{incident.id}/raporty/{early.id}").text
+    assert '<a href="#pole-duration">Czas trwania</a>' in page  # F8: odnośnik, nagłówek pierwszy
+    assert 'href="#przekazanie">Przejdź do oznaczenia' in page  # F16
+    assert 'aria-describedby="basis-duration"' in page  # F24
+    assert 'class="menu-logout"' in page  # F11: „Wyloguj” w menu na telefonie

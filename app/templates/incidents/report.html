@@ -16,7 +16,7 @@
   <h1>{{ report_name }}</h1>
   <p class="case-line"><strong class="sig">{{ incident.number }}</strong> {{ incident.title }}</p>
   {% if own.deadline and own.status and not report.submitted_at and not report.not_applicable %}
-  {{ due_strip("Termin tego raportu", report_name, own.deadline.due_at, own.status, own.deadline.legal_basis, time_left(own.deadline.due_at)) }}
+  {{ due_strip("Termin tego raportu", "", own.deadline.due_at, own.status, own.deadline.legal_basis, time_left(own.deadline.due_at), "#przekazanie", "Przejdź do oznaczenia") }}
   {% endif %}
   {% if info == "zapisano" %}<p role="status">Treść zapisana.</p>{% endif %}
   {% if info == "przekazany" %}<p role="status">Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.</p>{% endif %}
@@ -34,13 +34,13 @@
   {% if missing and not report.submitted_at %}
   <div class="notice" role="{{ 'alert' if error else 'note' }}">
     <p><strong>Do oznaczenia „przekazany” brakuje:</strong></p>
-    <ul>{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul>
+    <ul>{% for gap in missing %}<li><a href="#pole-{{ gap.key }}">{{ gap.text }}</a> <span class="hint">{{ gap.basis }}</span></li>{% endfor %}</ul>
   </div>
   {% elif not report.submitted_at %}
   <p role="status">Raport kompletny – można go przekazać systemem z art. 46 i oznaczyć jako przekazany.</p>
   {% endif %}
 
-  <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form">
+  <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form"{% if editable %} data-dirty-guard{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if editable %}<p class="hint">Pola bez dopisku „opcjonalnie” są obowiązkowe. Zaznaczenie „tajemnica prawnie chroniona” oznacza treść pola w raporcie (art. 12 ust. 8 UKSC).</p>{% endif %}
     {% for field in fields %}
@@ -49,7 +49,7 @@
     {% endif %}
     <section class="report-field"{% if editable and field.required_if %} data-show-if="{{ field.required_if[0] }}={{ field.required_if[1] }}"{% endif %}>
       <h3 id="pole-{{ field.key }}">{{ field.heading }}{% if field.optional and editable %} <span class="opt">(opcjonalnie)</span>{% endif %}</h3>
-      <p class="hint">{{ basis_line(field) }}</p>
+      <p class="hint" id="basis-{{ field.key }}">{{ basis_line(field) }}</p>
       {% if field.key in suggested %}<p class="suggested">Podpowiedź z oceny klasyfikacji (zakładka Analiza) – sprawdź i zapisz treść; do tego czasu pole liczy się jako puste.</p>{% endif %}
 
       {% if field.kind == "entity" %}
@@ -64,7 +64,7 @@
       {% elif field.kind == "person" %}
         {% if editable %}
         <label for="f-{{ field.key }}">Osoba (tylko zweryfikowani przez Kierownika)</label>
-        <select id="f-{{ field.key }}" name="{{ field.key }}">
+        <select id="f-{{ field.key }}" name="{{ field.key }}" aria-describedby="basis-{{ field.key }}">
           <option value="">– wybierz –</option>
           {% for u in people %}
           <option value="{{ u.id }}" {{ "selected" if form[field.key] == u.id | string }}>{{ u.first_name }} {{ u.last_name }}, tel. {{ u.phone | phone }}, {{ u.email | email }}</option>
@@ -114,7 +114,7 @@
 
       {% elif field.kind == "choice" %}
         {% if editable %}
-        <fieldset class="choice">
+        <fieldset class="choice" aria-describedby="basis-{{ field.key }}">
           <legend>Odpowiedź</legend>
           {% for value, text in field.choices.items() %}
           <label><input type="radio" name="{{ field.key }}" value="{{ value }}" {{ "checked" if form[field.key] == value }}> {{ text }}</label>
@@ -127,9 +127,9 @@
       {% else %}
         {% if editable %}
           {% if field.kind == "textarea" %}
-          <textarea name="{{ field.key }}" rows="4" aria-labelledby="pole-{{ field.key }}">{{ form[field.key] or "" }}</textarea>
+          <textarea name="{{ field.key }}" rows="4" aria-labelledby="pole-{{ field.key }}" aria-describedby="basis-{{ field.key }}">{{ form[field.key] or "" }}</textarea>
           {% else %}
-          <input name="{{ field.key }}" value="{{ form[field.key] or '' }}" maxlength="500" aria-labelledby="pole-{{ field.key }}">
+          <input name="{{ field.key }}" value="{{ form[field.key] or '' }}" maxlength="500" aria-labelledby="pole-{{ field.key }}" aria-describedby="basis-{{ field.key }}">
           {% endif %}
           {{ secret_box(field) }}
         {% else %}
@@ -139,12 +139,12 @@
       {% endif %}
     </section>
     {% endfor %}
-    {% if editable %}<button type="submit" class="btn-accept">Zapisz treść</button>{% endif %}
+    {% if editable %}<div class="save-row"><button type="submit" class="btn-accept">Zapisz treść</button> <span class="dirty-note" hidden>Niezapisane zmiany</span></div>{% endif %}
   </form>
   {% endif %}
 
   {% if not report.submitted_at and not report.not_applicable %}
-  <section class="submit-box">
+  <section class="submit-box" id="przekazanie">
     <h2>Oznacz jako przekazany</h2>
     <p class="hint">Raport przekazuje się systemem z art. 46 ust. 1 UKSC (art. 11 ust. 2). Tu zapisujesz datę i numer referencyjny z tamtego systemu – najpierw zapisz treść.</p>
     {% if report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
@@ -179,6 +179,7 @@
       <p><label>Przekazano <input type="datetime-local" name="submitted_at" value="{{ s.submitted_at or now_input }}" max="{{ now_input }}" required></label></p>
       <p><label>Nr referencyjny <input name="reference_number" maxlength="100" value="{{ s.reference_number or '' }}" required></label></p>
       <button type="submit" class="{{ 'btn-plain' if submit_confirm else 'btn-accept' }}">{{ "Sprawdź ponownie" if submit_confirm else "Dalej – sprawdź przed zapisem" }}</button>
+      <p class="dirty-note" hidden>Najpierw zapisz treść raportu – inaczej zmiany przepadną.</p>
     </form>
     {% endif %}
   </section>

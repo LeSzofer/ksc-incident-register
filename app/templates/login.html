@@ -9,7 +9,7 @@
 
   <main class="login-card">
     <h2>Logowanie</h2>
-    {% if expired %}<p role="status">Sesja wygasła – zaloguj się ponownie.</p>{% endif %}
+    {% if expired %}<p role="status" class="notice">Sesja wygasła – zaloguj się ponownie.</p>{% endif %}
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     <form method="post" action="/login">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

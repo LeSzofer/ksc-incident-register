@@ -58,6 +58,7 @@ from app.services.report_content import (
     fields_for,
     has_form,
     missing_fields,
+    missing_items,
     save_content,
     suggestions,
 )
@@ -101,7 +102,7 @@ def _now_input(now: datetime) -> str:
 
 @router.get("/nowy")
 def new_page(request: Request, session: Sess, now: Now):
-    form = {"detected_at": _now_input(now)}
+    form = {"detected_at": _now_input(now)}  # decyzja autora nr 11: domyślnie „teraz”
     return render(request, "incidents/new.html", session, form=form, max_time=_now_input(now))
 
 
@@ -313,7 +314,8 @@ def status_submit(
             status_confirm=target,
         )
     db.commit()
-    return _back(incident, "podstawowe", "status")
+    # po przejściu do Analizy od razu zakładka oceny – kolejny krok to klasyfikacja (F3)
+    return _back(incident, "analiza" if target == "ANALIZA" else "podstawowe", "status")
 
 
 # --- klasyfikacja wg art. 11 ust. 4 UKSC ----------------------------------------------------------
@@ -456,6 +458,7 @@ def _edit_page(request, db, session, now, incident, *, form, status_code=200, er
         form=form,
         owners=owners,
         owner_editable=can_change_owner(session.user, incident),
+        original_detected=_now_input(incident.detected_at),
         max_time=_now_input(now),
         error=error,
     )
@@ -625,7 +628,7 @@ def _report_page(
         content=content,
         form=form,
         people=eligible_people(db),
-        missing=missing_fields(report, content, fields_for(db, report)) if has_form(report) else [],
+        missing=missing_items(report, content, fields_for(db, report)) if has_form(report) else [],
         editable=has_form(report) and report.submitted_at is None,
         error=error,
         info=info,
@@ -749,7 +752,9 @@ def progress_submit(request: Request, db: Db, session: Sess, now: Now, incident_
 
 
 @router.get("/{incident_id}/raporty/{report_id}/druk")
-def report_print(request: Request, db: Db, session: Sess, incident_id: int, report_id: int):
+def report_print(
+    request: Request, db: Db, session: Sess, now: Now, incident_id: int, report_id: int
+):
     """Widok do druku / zapisu jako PDF z przeglądarki (FR-08, decyzja autora nr 2) –
     pola w brzmieniu ustawy, oznaczenie tajemnic widoczne (FR-11, art. 12 ust. 8)."""
     incident = _incident(db, incident_id)
@@ -766,4 +771,5 @@ def report_print(request: Request, db: Db, session: Sess, incident_id: int, repo
         fields=fields,
         content=content,
         missing=missing_fields(report, content, fields),
+        now=now,
     )

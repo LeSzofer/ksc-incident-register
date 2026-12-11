@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -115,22 +116,33 @@ def create_app() -> FastAPI:
         now: Annotated[datetime, Depends(get_now)],
         stan: str = "",
         q: str = "",
-        moje: bool = False,
+        opiekun: str = "",
+        moje: bool = False,  # dawny filtr „Tylko moje” = opiekun „ja”
     ):
         """Rejestr incydentów – strona startowa Kierownika i Pracownika (moduł 5b)."""
         if user.role is Role.ADMIN:  # decyzja autora: Administrator od razu w swoim panelu
             return RedirectResponse("/admin/uzytkownicy", status_code=303)
         tab = stan if stan in TABS else ""  # zły filtr = wszystkie
-        found = list_incidents(db, now=now, search=q, owner_id=user.id if moje else None)
-        extra = {"q": q} if q else {}
         if moje:
-            extra["moje"] = "true"
+            opiekun = "ja"
+        people = db.scalars(
+            select(User)
+            .where(User.is_active.is_(True), User.role.in_([Role.KIEROWNIK, Role.PRACOWNIK]))
+            .order_by(User.last_name, User.first_name)
+        ).all()
+        if opiekun not in {"", "ja", "brak"} | {str(p.id) for p in people}:
+            opiekun = ""  # zły filtr = wszyscy
+        owner_id = user.id if opiekun == "ja" else int(opiekun) if opiekun.isdigit() else None
+        found = list_incidents(db, now=now, search=q, owner_id=owner_id, unowned=opiekun == "brak")
+        extra = {"q": q} if q else {}
+        if opiekun:
+            extra["opiekun"] = opiekun
         tabs = [
             (value, label, sum(in_tab(r, value) for r in found), urlencode({"stan": value} | extra))
             for value, label in TABS.items()
         ]
         rows = [r for r in found if in_tab(r, tab)]
-        filters = {"stan": tab, "q": q, "moje": moje}
+        filters = {"stan": tab, "q": q, "opiekun": opiekun}
         return render(
             request,
             "index.html",
@@ -138,6 +150,7 @@ def create_app() -> FastAPI:
             rows=rows,
             filters=filters,
             tabs=tabs,
+            people=people,
             now=now,
             time_left=lambda due: time_left(due, now),
         )
