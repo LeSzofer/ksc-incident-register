@@ -24,7 +24,7 @@ from app.api.deps import (
 )
 from app.db import get_db
 from app.models import Role, User, UserSession
-from app.services.register import State, list_incidents
+from app.services.register import State, list_incidents, time_left
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -124,7 +124,15 @@ def create_app() -> FastAPI:
             db, now=now, state=state, search=q, owner_id=user.id if moje else None
         )
         filters = {"stan": state, "q": q, "moje": moje}
-        return render(request, "index.html", session, rows=rows, filters=filters, now=now)
+        return render(
+            request,
+            "index.html",
+            session,
+            rows=rows,
+            filters=filters,
+            now=now,
+            time_left=lambda due: time_left(due, now),
+        )
 
     return app
 

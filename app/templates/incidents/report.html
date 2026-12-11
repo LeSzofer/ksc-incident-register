@@ -7,10 +7,15 @@
 {% endmacro %}
 {% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone }}, {{ p.email }}{% else %}–{% endif %}{% endmacro %}
 {% block content %}
-  <p><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Wróć do raportów incydentu</a></p>
+  {% from "_due.html" import due_strip %}
+  <p class="back"><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Wróć do raportów incydentu</a></p>
   <h1>{{ report_name }}</h1>
-  <p><strong>{{ incident.number }}</strong> {{ incident.title }}</p>
+  <p class="case-line"><strong class="sig">{{ incident.number }}</strong> {{ incident.title }}</p>
+  {% if own.deadline and own.status and not report.submitted_at and not report.not_applicable %}
+  {{ due_strip("Termin tego raportu", report_name, own.deadline.due_at, own.status, own.deadline.legal_basis, time_left(own.deadline.due_at)) }}
+  {% endif %}
   {% if info == "zapisano" %}<p role="status">Treść zapisana.</p>{% endif %}
+  {% if info == "przekazany" %}<p role="status">Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.</p>{% endif %}
   {% if info == "utworzono" %}<p role="status">Raport utworzony – uzupełnij treść.</p>{% endif %}
   {% if fields %}<p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/druk">Widok do druku / PDF</a></p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -127,5 +132,25 @@
     {% endfor %}
     {% if editable %}<button type="submit" class="btn-accept">Zapisz treść</button>{% endif %}
   </form>
+  {% endif %}
+
+  {% if not report.submitted_at and not report.not_applicable %}
+  <section class="submit-box">
+    <h2>Oznacz jako przekazany</h2>
+    <p class="hint">Raport przekazuje się systemem z art. 46 ust. 1 UKSC (art. 11 ust. 2). Tu zapisujesz datę i numer referencyjny z tamtego systemu – najpierw zapisz treść.</p>
+    {% if report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
+    <p class="hint">Przekazuje się po zakończeniu obsługi (zamknięciu incydentu); gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b UKSC).</p>
+    {% elif not user.is_verified %}
+    <p class="hint">Oznaczyć może tylko osoba zweryfikowana przez Kierownika.</p>
+    {% else %}
+    {% set s = submit_form %}
+    <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/przekazany" class="status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p><label>Przekazano <input type="datetime-local" name="submitted_at" value="{{ s.submitted_at or now_input }}" max="{{ now_input }}" required></label></p>
+      <p><label>Nr referencyjny <input name="reference_number" maxlength="100" value="{{ s.reference_number or '' }}" required></label></p>
+      <button type="submit" class="btn-accept">Oznacz jako przekazany</button>
+    </form>
+    {% endif %}
+  </section>
   {% endif %}
 {% endblock %}

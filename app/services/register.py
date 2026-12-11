@@ -11,7 +11,7 @@ zakończenie obsługi).
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 
 from sqlalchemy import or_, select
@@ -66,6 +66,8 @@ class NextDeadline:
     due_at: datetime
     status: DeadlineStatus
     tentative: bool = False  # incydent niesklasyfikowany – termin, jeśli okaże się poważny
+    basis: str = ""  # podstawa prawna terminu
+    report_id: int | None = None  # raport do otwarcia (brak: ocena albo raport do utworzenia)
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,64 @@ def report_deadlines(
     return result
 
 
+@dataclass(frozen=True)
+class PendingCard:
+    """Raport do przekazania; `alternative` – sprawozdanie z postępu przy końcowym (art. 12b)."""
+
+    item: ReportDeadline
+    alternative: ReportDeadline | None = None
+
+
+@dataclass(frozen=True)
+class ReportGroups:
+    """Zakładka Raporty (decyzja autora 08.12): co zostało do przekazania i co już przekazano."""
+
+    pending: list[PendingCard]
+    sent: list[ReportDeadline]  # od najwcześniej przekazanego
+    not_applicable: list[ReportDeadline]
+
+
+def report_groups(incident: Incident, items: list[ReportDeadline]) -> ReportGroups:
+    """Dzieli raporty incydentu na „do przekazania”, „przekazane” i „nie dotyczy”.
+
+    Końcowe i z postępu mają ten sam termin i wykluczają się (art. 12b ust. 1): dopóki obsługa
+    trwa, pokazujemy je jako jedną pozycję – w terminie idzie jedno z nich.
+    """
+    pending = [i for i in items if i.report.submitted_at is None and not i.report.not_applicable]
+    ongoing = state_of(incident.status) is State.W_TOKU
+
+    def first(report_type: ReportType) -> ReportDeadline | None:
+        return next((i for i in pending if i.report.report_type is report_type), None)
+
+    final, progress = first(ReportType.FINAL), first(ReportType.PROGRESS)
+    paired = ongoing and final is not None and progress is not None
+    cards = [
+        PendingCard(item, progress if paired and item is final else None)
+        for item in pending
+        if not (paired and item is progress)
+    ]
+    sent = sorted(
+        (i for i in items if i.report.submitted_at is not None),
+        key=lambda i: i.report.submitted_at,
+    )
+    skipped = [i for i in items if i.report.submitted_at is None and i.report.not_applicable]
+    return ReportGroups(cards, sent, skipped)
+
+
+def time_left(due: datetime, now: datetime) -> str:
+    """Czas do terminu po ludzku: „zostało 3 dni”, „minął 5 godz. temu”."""
+    seconds = (due - now).total_seconds()
+    left = abs(seconds)
+    if left >= 86_400:
+        days = int(left // 86_400)
+        text = "1 dzień" if days == 1 else f"{days} dni"
+    elif left >= 3_600:
+        text = f"{int(left // 3_600)} godz."
+    else:
+        text = f"{max(1, int(left // 60))} min"
+    return f"minął {text} temu" if seconds < 0 else f"zostało {text}"
+
+
 def _not_classified_yet(incident: Incident) -> bool:
     return incident.is_serious is None and state_of(incident.status) is State.W_TOKU
 
@@ -162,9 +222,16 @@ def next_deadline(
     if _not_classified_yet(incident):
         first = min(initial_deadlines(entity_type, incident.detected_at), key=lambda d: d.due_at)
         name = f"Klasyfikacja – ew. {REPORT_NAMES[first.report_type].lower()}"
-        return NextDeadline(name, first.due_at, deadline_status(first, now), tentative=True)
+        status = deadline_status(first, now)
+        return NextDeadline(name, first.due_at, status, tentative=True, basis=first.legal_basis)
     candidates = [
-        NextDeadline(item.name, item.deadline.due_at, item.status)
+        NextDeadline(
+            item.name,
+            item.deadline.due_at,
+            item.status,
+            basis=item.deadline.legal_basis,
+            report_id=item.report.id,
+        )
         for item in report_deadlines(entity_type, incident, reports, now)
         if item.deadline and item.report.submitted_at is None and not item.report.not_applicable
     ]
@@ -172,7 +239,8 @@ def next_deadline(
     if progress and not any(r.report_type is ReportType.PROGRESS for r in reports):
         # art. 12b ust. 1 – obsługa trwa po terminie końcowego, a raportu jeszcze nie utworzono
         name = "Sprawozdanie z postępu – utwórz"
-        candidates.append(NextDeadline(name, progress.due_at, deadline_status(progress, now)))
+        status = deadline_status(progress, now)
+        candidates.append(NextDeadline(name, progress.due_at, status, basis=progress.legal_basis))
     return min(candidates, key=lambda d: d.due_at) if candidates else None
 
 
@@ -184,7 +252,8 @@ def list_incidents(
     search: str = "",
     owner_id: int | None = None,
 ) -> list[Row]:
-    """Incydenty od najnowszego wykrycia, z opiekunem i najbliższym terminem."""
+    """Wokanda: najpierw incydenty z terminem (od najwcześniejszego, więc przekroczone na górze),
+    potem bez terminu – od najnowszego wykrycia (decyzja autora 08.12, kierunek „Wokanda”)."""
     query = select(Incident, User).outerjoin(User, Incident.owner_id == User.id)
     if state is not None:
         query = query.where(Incident.status.in_(STATE_STATUSES[state]))
@@ -207,7 +276,13 @@ def list_incidents(
             reports[report.incident_id].append(report)
     entity = db.get(Entity, 1)
     entity_type = entity.entity_type if entity else None
-    return [
+    result = [
         Row(incident, owner, next_deadline(entity_type, incident, reports[incident.id], now))
         for incident, owner in rows
     ]
+    # sort stabilny – w grupie bez terminu zostaje kolejność z zapytania (od najnowszego wykrycia)
+    return sorted(result, key=lambda r: (r.next_deadline is None, _due_or_max(r.next_deadline)))
+
+
+def _due_or_max(deadline: NextDeadline | None) -> datetime:
+    return deadline.due_at if deadline else datetime.max.replace(tzinfo=UTC)

@@ -151,7 +151,8 @@ def test_niezweryfikowany_nie_oznacza_przekazania(web, db, clock, incident):
     _status(web, incident, "ANALIZA")
     _classify(web, incident)
     early = _report(db, incident, ReportType.EARLY_WARNING)
-    page = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text
+    # formularz przekazania – na stronie raportu
+    page = web.get(f"/incydenty/{incident.id}/raporty/{early.id}").text
     assert "Oznaczyć może tylko osoba zweryfikowana" in page
     response = _post(
         web,
