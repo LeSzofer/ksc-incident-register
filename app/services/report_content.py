@@ -44,6 +44,19 @@ class Field:
     choices: dict | None = None
     secret: bool = False  # można oznaczyć tajemnicę (art. 12 ust. 8)
     required_if: tuple[str, str] | None = None  # wymagane, gdy inne pole ma daną wartość
+    # ocena F17/F18: krótki nagłówek w mianowniku i grupa; brzmienie przepisu (label) zostaje
+    # słowo w słowo w linii podstawy – quote=False, gdy label to nasz opis, nie cytat z ustawy
+    title: str = ""
+    group: str = ""
+    quote: bool = True
+
+    @property
+    def heading(self) -> str:
+        return self.title or self.label[:1].upper() + self.label[1:]
+
+    @property
+    def optional(self) -> bool:
+        return not self.required and not self.required_if
 
 
 def _ew(pkt: str) -> str:
@@ -57,6 +70,8 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         "rejestru, siedzibę i adres",
         _ew("1"),
         "entity",
+        title="Dane podmiotu zgłaszającego",
+        group="Podmiot i osoby",
     ),
     Field(
         "reporter",
@@ -64,6 +79,7 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         "elektronicznej osoby dokonującej zgłoszenia",
         _ew("2"),
         "person",
+        title="Osoba dokonująca zgłoszenia",
     ),
     Field(
         "contact",
@@ -72,11 +88,17 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         "informacji",
         _ew("3"),
         "person",
+        title="Osoba uprawniona do składania wyjaśnień",
     ),
     Field(
-        "times", "wskazanie momentu wystąpienia i wykrycia incydentu poważnego", _ew("4"), "times"
+        "times",
+        "wskazanie momentu wystąpienia i wykrycia incydentu poważnego",
+        _ew("4"),
+        "times",
+        title="Moment wystąpienia i wykrycia",
+        group="Incydent",
     ),
-    Field("duration", "czas jego trwania", _ew("4"), "text", secret=True),
+    Field("duration", "czas jego trwania", _ew("4"), "text", secret=True, title="Czas trwania"),
     Field(
         "unlawful",
         "wskazanie, czy incydent poważny został wywołany działaniem bezprawnym lub "
@@ -84,6 +106,7 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         _ew("5"),
         "choice",
         choices=UNLAWFUL_CHOICES,
+        title="Działanie bezprawne lub w złej wierze",
     ),
     Field(
         "other_states",
@@ -91,6 +114,7 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         _ew("6"),
         "choice",
         choices=YES_NO,
+        title="Inne państwa członkowskie UE",
     ),
     Field(
         "other_states_list",
@@ -100,6 +124,8 @@ EW_DATA = (  # art. 12 ust. 1 pkt 1–6 – wczesne ostrzeżenie; w zgłoszeniu 
         required=False,
         secret=True,
         required_if=("other_states", "tak"),
+        title="Których państw dotyczy",
+        quote=False,
     ),
 )
 EARLY_WARNING = (
@@ -108,11 +134,13 @@ EARLY_WARNING = (
         "support_request",
         "wniosek o wskazanie wytycznych dotyczących możliwych do wdrożenia "
         "środków ograniczających skutki incydentu poważnego lub o dodatkowe wsparcie techniczne "
-        "przy obsłudze incydentu (opcjonalnie)",
+        "przy obsłudze incydentu",
         "art. 12 ust. 2 UKSC",
         "textarea",
         required=False,
         secret=True,
+        title="Wniosek o wytyczne lub wsparcie techniczne",
+        group="Wniosek do CSIRT",
     ),
 )
 
@@ -128,6 +156,8 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("1 lit. a"),
         "text",
         secret=True,
+        title="Usługa, na którą incydent miał wpływ",
+        group="Wpływ na świadczenie usługi",
     ),
     Field(
         "users",
@@ -135,6 +165,7 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("1 lit. b"),
         "text",
         secret=True,
+        title="Liczba użytkowników, na których incydent miał wpływ",
     ),
     Field(
         "scope",
@@ -142,6 +173,7 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("1 lit. c"),
         "text",
         secret=True,
+        title="Zasięg geograficzny",
     ),
     Field(
         "others_impact",
@@ -149,6 +181,7 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("1 lit. d"),
         "textarea",
         secret=True,
+        title="Wpływ na świadczenie usług przez inne podmioty",
     ),
     Field(
         "causes",
@@ -157,6 +190,8 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("2"),
         "textarea",
         secret=True,
+        title="Przyczyny, przebieg i prawdopodobne skutki",
+        group="Przyczyny i działania",
     ),
     Field(
         "preventive",
@@ -164,6 +199,7 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("3"),
         "textarea",
         secret=True,
+        title="Działania zapobiegawcze",
     ),
     Field(
         "corrective",
@@ -171,6 +207,7 @@ NOTIFICATION_IMPACT = (  # art. 12 ust. 3 pkt 1–4
         _n("4"),
         "textarea",
         secret=True,
+        title="Działania naprawcze",
     ),
 )
 NOTIFICATION_UPDATE = Field(
@@ -180,15 +217,18 @@ NOTIFICATION_UPDATE = Field(
     "changes",
     required=False,
     secret=True,
+    title="Aktualizacja danych z wczesnego ostrzeżenia",
+    group="Pozostałe informacje",
 )
 NOTIFICATION_OTHER = Field(
     "other_info",
-    "inne istotne informacje związane z przebiegiem incydentu poważnego lub "
-    "podjętymi działaniami (opcjonalnie)",
+    "inne istotne informacje związane z przebiegiem incydentu poważnego lub podjętymi działaniami",
     "art. 12 ust. 4 UKSC",
     "textarea",
     required=False,
     secret=True,
+    title="Inne istotne informacje",
+    group="Pozostałe informacje",
 )
 FINAL = (
     Field(
@@ -197,6 +237,8 @@ FINAL = (
         "art. 12a pkt 1 UKSC",
         "textarea",
         secret=True,
+        title="Opis incydentu, zakłócenia i szkody",
+        group="Opis i źródło",
     ),
     Field(
         "threat",
@@ -204,6 +246,7 @@ FINAL = (
         "art. 12a pkt 2 UKSC",
         "textarea",
         secret=True,
+        title="Rodzaj zagrożenia lub przyczyna",
     ),
     Field(
         "measures",
@@ -211,6 +254,8 @@ FINAL = (
         "art. 12a pkt 3 UKSC",
         "textarea",
         secret=True,
+        title="Środki ograniczające ryzyko",
+        group="Środki i skutki",
     ),
     Field(
         "cross_border",
@@ -218,6 +263,8 @@ FINAL = (
         "art. 12a pkt 4 UKSC",
         "choice",
         choices=YES_NO,
+        title="Skutki transgraniczne – czy wystąpiły",
+        quote=False,
     ),
     Field(
         "cross_border_desc",
@@ -227,12 +274,36 @@ FINAL = (
         required=False,
         secret=True,
         required_if=("cross_border", "tak"),
+        title="Opis skutków transgranicznych",
     ),
 )
 _STATUS_FIELDS = (  # decyzja autora nr 1 – okresowe i z postępu
-    Field("status_now", "aktualny stan obsługi incydentu", ASSUMPTION, "textarea", secret=True),
-    Field("actions", "podjęte działania", ASSUMPTION, "textarea", secret=True),
-    Field("expected_end", "przewidywany termin zakończenia obsługi", ASSUMPTION, "text"),
+    Field(
+        "status_now",
+        "aktualny stan obsługi incydentu",
+        ASSUMPTION,
+        "textarea",
+        secret=True,
+        title="Aktualny stan obsługi",
+        quote=False,
+    ),
+    Field(
+        "actions",
+        "podjęte działania",
+        ASSUMPTION,
+        "textarea",
+        secret=True,
+        title="Podjęte działania",
+        quote=False,
+    ),
+    Field(
+        "expected_end",
+        "przewidywany termin zakończenia obsługi",
+        ASSUMPTION,
+        "text",
+        title="Przewidywany termin zakończenia obsługi",
+        quote=False,
+    ),
 )
 INTERIM = (
     Field(
@@ -241,6 +312,8 @@ INTERIM = (
         "art. 11 ust. 1 pkt 4b UKSC",
         "request",
         required=False,
+        title="Wniosek CSIRT o sprawozdanie okresowe",
+        quote=False,
     ),
     *_STATUS_FIELDS,
 )
@@ -252,6 +325,8 @@ SUPPLEMENT = (
         "art. 12 ust. 5 UKSC",
         "parent",
         required=False,
+        title="Raport, którego dotyczy uzupełnienie",
+        quote=False,
     ),
     Field(
         "supplement_text",
@@ -259,6 +334,8 @@ SUPPLEMENT = (
         "art. 12 ust. 5 UKSC",
         "textarea",
         secret=True,
+        title="Informacje uzupełniające",
+        quote=False,
     ),
 )
 FORMS: dict[ReportType, tuple[Field, ...]] = {
@@ -517,10 +594,10 @@ def missing_fields(
         elif field.kind in ("changes", "request", "parent"):
             continue  # wyliczane albo ustalone poza formularzem
         elif field.required and not value:
-            missing.append(f"{field.basis}: {field.label}")
+            missing.append(f"{field.basis}: {field.heading}")
         elif field.required_if and content.get(field.required_if[0]) == field.required_if[1]:
             if not value:
-                missing.append(f"{field.basis}: {field.label}")
+                missing.append(f"{field.basis}: {field.heading}")
     return missing
 
 
@@ -549,13 +626,13 @@ def save_content(db: Session, report: Report, *, by: User, data: dict[str, str])
                 content[field.key] = {"user_id": int(raw)}
         elif field.kind == "choice":
             if raw and raw not in field.choices:
-                raise ValueError(f"Nieprawidłowa odpowiedź: {field.label}")
+                raise ValueError(f"Nieprawidłowa odpowiedź: {field.heading}")
             content[field.key] = raw or None
         elif field.kind in ("text", "textarea", "changes"):
             key = "changes_note" if field.kind == "changes" else field.key
             raw = (data.get(key) or "").strip()
             if len(raw) > MAX_TEXT:
-                raise ValueError(f"{field.label}: najwyżej {MAX_TEXT} znaków")
+                raise ValueError(f"{field.heading}: najwyżej {MAX_TEXT} znaków")
             content[key] = raw or None
             if field.secret and data.get(f"secret_{field.key}") == "tak":
                 content["secret"][field.key] = True

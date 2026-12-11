@@ -10,9 +10,9 @@
     <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required autofocus></label></p>
     <p><span class="field-head"><label for="f-detected">Moment wykrycia (czas polski)</label>{{ info_icon("detected_at") }}</span>
       <input id="f-detected" type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></p>
-    <p><span class="field-head"><label for="f-occurred">Moment wystąpienia, jeśli znany</label>{{ info_icon("occurred_at") }}</span>
+    <p><span class="field-head"><label for="f-occurred">Moment wystąpienia (opcjonalnie – jeśli znany)</label>{{ info_icon("occurred_at") }}</span>
       <input id="f-occurred" type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></p>
-    <p><label>Opis
+    <p><label>Opis (opcjonalnie)
       <textarea name="description" rows="5">{{ form.description or '' }}</textarea></label></p>
     <div class="actions">
       <button type="submit" class="btn-accept">Zarejestruj incydent</button>
