@@ -401,6 +401,10 @@ def test_zakladka_raporty_dwie_sekcje(web, db, clock, notified):
     assert "Sprawozdanie końcowe albo z postępu" in pending and "zostało" in pending
     assert "EW-1" not in pending and 'name="reference_number"' not in tab  # formularz – w raporcie
     assert sent.index("EW-1") < sent.index("ZG-1") and "w terminie" in sent
+    card = pending.split("Sprawozdanie końcowe albo z postępu")[0].rsplit("<li", 1)[1]
+    assert "<a " not in card  # nagłówek „albo” bez odnośnika – oba raporty niżej (F38)
+    basics = web.get(f"/incydenty/{incident.id}").text  # formularz zamknięcia (F39)
+    assert "</a> albo <a " in basics.split("Po zamknięciu nadal trzeba przekazać")[1]
 
 
 def test_przekazanie_ze_strony_raportu(web, db, clock, notified):

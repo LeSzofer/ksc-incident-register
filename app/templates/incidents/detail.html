@@ -29,10 +29,13 @@
     {% endfor %}
   </nav>
 
+  {% macro report_link(item, label) %}<a href="/incydenty/{{ incident.id }}/raporty/{{ item.report.id }}">{{ label }}</a>{% endmacro %}
+  {# końcowe i z postępu, dopóki obsługa trwa – jedna pozycja „albo” jak na zakładce Raporty (F39) #}
   {% macro pending_list() %}
   <ul>
-    {% for r in pending %}
-    <li><a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}">{{ r.name }}</a>{% if r.deadline %} – termin {{ r.deadline.due_at | local }}{% if r.status %} ({{ deadline_labels[r.status.value] }}){% endif %}{% endif %}</li>
+    {% for card in groups.pending %}
+    {% set r = card.item %}
+    <li>{% if card.alternative %}{{ report_link(r, "Sprawozdanie końcowe") }} albo {{ report_link(card.alternative, "sprawozdanie z postępu") }}{% else %}{{ report_link(r, r.name) }}{% endif %}{% if r.deadline %} – termin {{ r.deadline.due_at | local }}{% if r.status %} ({{ deadline_labels[r.status.value] }}){% endif %}{% endif %}</li>
     {% endfor %}
   </ul>
   {% endmacro %}
@@ -195,7 +198,8 @@
     {% set final_open = r.report.report_type.value == "FINAL" and state.value == "w-toku" %}
     <li class="report-card">
       <div class="report-card-head">
-        <a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}"><strong>{{ "Sprawozdanie końcowe albo z postępu" if card.alternative else r.name }}</strong></a>
+        {# przy „albo” nagłówek bez odnośnika – oba raporty są niżej (F38) #}
+        {% if card.alternative %}<strong>Sprawozdanie końcowe albo z postępu</strong>{% else %}<a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}"><strong>{{ r.name }}</strong></a>{% endif %}
         {% if r.deadline %}
         <span class="nowrap">do {{ r.deadline.due_at | local }}</span>
         <span class="deadline dl-{{ r.status.value | lower }}">{{ deadline_labels[r.status.value] }} · {{ time_left(r.deadline.due_at) }}</span>
