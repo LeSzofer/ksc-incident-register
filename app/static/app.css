@@ -263,10 +263,10 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .menu ul { list-style: none; margin: 0; padding: 0; }
 .menu a, .menu .soon {
   display: block;
-  padding: .6rem 1.25rem;
+  padding: .625rem 1.25rem; /* 10 + 24 + 10 = 44 px (ocena F24) */
   color: var(--court-ink);
   text-decoration: none;
-  font-size: .9375rem;
+  font-size: var(--fs-m);
 }
 .menu a:hover { background: var(--court-line); }
 .menu a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 700; }
@@ -352,6 +352,31 @@ td input { width: 9rem; }
 .row-meta { display: block; font-size: var(--fs-s); color: var(--muted); }
 .dl-row-przekroczony td.when { color: var(--late); }
 .dl-row-zblizajacy td.when { color: var(--soon); }
+/* telefon: każdy wiersz wokandy to karta – termin i stan na górze, sprawa, potem reszta
+   z podpisami (ocena F23); na komputerze tabela bez zmian */
+@media (max-width: 760px) {
+  .docket thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .docket, .docket tbody { display: block; }
+  .docket tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .15rem .75rem;
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .docket tr:last-child { border-bottom: 0; }
+  .docket td { display: block; padding: 0; border: 0; }
+  .docket td.when { width: auto; grid-area: 1 / 1; }
+  .docket td.dl { grid-area: 1 / 2; text-align: right; } /* stan terminu obok daty */
+  .docket td.sig, .docket td.case, .docket td.rep, .docket td.st, .docket td.own { grid-column: 1 / -1; }
+  .docket td.sig { margin-top: .35rem; }
+  .docket td.case { min-width: 0; }
+  .docket td.rep, .docket td.st, .docket td.own { font-size: var(--fs-s); }
+  .docket td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  }
+}
 
 .deadline { font-size: var(--fs-s); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .deadline small { display: block; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
@@ -408,7 +433,7 @@ td input { width: 9rem; }
 /* --- incydent: szczegóły ------------------------------------------------------------------------ */
 .case-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .9rem; margin: 0 0 .5rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 1.25rem 0; border-bottom: 2px solid var(--rule); }
-.tabs a { padding: .55rem 1rem; color: var(--text); text-decoration: none; font-weight: 600; margin-bottom: -2px; border-bottom: 4px solid transparent; }
+.tabs a { padding: .625rem 1rem; color: var(--text); text-decoration: none; font-weight: 600; margin-bottom: -2px; border-bottom: 4px solid transparent; }
 .tabs a:hover { background: var(--surface-2); }
 .tabs a[aria-current="page"] { border-bottom-color: var(--court); font-weight: 700; }
 .state-tabs { margin-top: 1rem; }
@@ -425,7 +450,7 @@ td input { width: 9rem; }
   .facts { grid-template-columns: 1fr; gap: .1rem; }
   .facts dd { margin-bottom: .6rem; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; } /* jeden rząd zakładek, przewijany */
-  .tabs a { white-space: nowrap; padding: .55rem .7rem; }
+  .tabs a { white-space: nowrap; padding: .625rem .7rem; }
 }
 
 /* --- zmiana statusu, klasyfikacja ------------------------------------------------------------ */
@@ -469,6 +494,9 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
   border: 1px solid var(--rule);
   box-shadow: 0 6px 18px rgb(0 0 0 / .18);
 }
+/* obszar dotyku 44 px wokół małej ikonki (ocena F24) – widoczna ikonka bez zmian */
+.info-btn { position: relative; }
+.info-btn::after { content: ""; position: absolute; inset: -.775rem; }
 .info:hover .info-tip, .info:focus-within .info-tip { display: block; }
 .choice .field-head label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 500; margin: .3rem 0; }
 .choice input[type="checkbox"], .choice input[type="radio"] { display: inline-block; }

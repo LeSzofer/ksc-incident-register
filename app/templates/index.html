@@ -44,10 +44,10 @@
           <td class="when">{{ d.due_at | local if d else "–" }}</td>
           <td class="nowrap sig"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
           <td class="case">{{ i.title }}<small class="row-meta">wykryto {{ i.detected_at | local }}</small></td>
-          <td>{{ d.report_name if d else "–" }}</td>
-          <td>{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
-          <td>{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
-          <td>{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
+          <td class="rep" data-label="Raport">{{ d.report_name if d else "–" }}</td>
+          <td class="dl">{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
+          <td class="st" data-label="Status">{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
+          <td class="own" data-label="Opiekun">{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
         </tr>
         {% endfor %}
       </tbody>
