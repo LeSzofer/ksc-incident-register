@@ -26,6 +26,40 @@
     <dt>NIP</dt><dd>{{ profile.nip }}</dd>
   </dl>
 
+  {% if not editable %}
+  {# F23: kto nie edytuje, dostaje odczyt, nie wyłączony formularz #}
+  {% macro row(label, value) %}<dt>{{ label }}</dt><dd>{{ value or "–" }}</dd>{% endmacro %}
+  {% set ns = namespace(type="", sector="", size="") %}
+  {% for value, name in entity_types.items() if value.value == form.entity_type %}{% set ns.type = name %}{% endfor %}
+  {% for index, choice in sector_choices if index | string == form.sector_choice | string %}{% set ns.sector = choice.label %}{% endfor %}
+  {% for value, name in sizes.items() if value.value == form.size_category %}{% set ns.size = name %}{% endfor %}
+  <h2 id="rejestry">Rejestry i kontakt</h2>
+  <dl class="facts">
+    {{ row("Numer z właściwego rejestru", form.registry_number) }}
+    {{ row("REGON", form.regon) }}
+    {{ row("Rejestr działalności regulowanej", form.regulated_activity_number) }}
+    {{ row("Adres do korespondencji", form.correspondence_address) }}
+    {{ row("Adres do doręczeń elektronicznych", form.e_delivery_address) }}
+    {{ row("Adres poczty elektronicznej", form.email | email) }}
+    {{ row("Telefon", form.phone | phone) }}
+  </dl>
+  <h2 id="typ">Typ i sektor</h2>
+  <dl class="facts">
+    {{ row("Typ podmiotu", ns.type) }}
+    {{ row("Sektor i podsektor", ns.sector) }}
+    {{ row("Rodzaj podmiotu", form.entity_kind) }}
+    {{ row("Kategoria wielkości", ns.size) }}
+    {{ row("Podmiot krytyczny", "tak" if form.is_critical_entity else "nie") }}
+  </dl>
+  <h2 id="csirt">Właściwy CSIRT</h2>
+  <dl class="facts">{{ row("Adresat raportów", form.competent_csirt) }}</dl>
+  <h2 id="iod">Inspektor ochrony danych {{ info_icon("dpo") }}</h2>
+  <dl class="facts">
+    {{ row("Imię i nazwisko albo punkt kontaktowy", form.dpo_name) }}
+    {{ row("E-mail", form.dpo_email | email) }}
+    {{ row("Telefon", form.dpo_phone | phone) }}
+  </dl>
+  {% else %}
   <form method="post" action="/podmiot" class="profile">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
@@ -81,7 +115,8 @@
     {{ field("dpo_email", "E-mail", help="dpo", type="email", maxlength=254) }}
     {{ field("dpo_phone", "Telefon", help="dpo", maxlength=30) }}
 
-    {% if editable %}<button type="submit" class="btn-accept">Zapisz dane</button>{% endif %}
+    <button type="submit" class="btn-accept">Zapisz dane</button>
   </form>
+  {% endif %}
   {% endif %}
 {% endblock %}

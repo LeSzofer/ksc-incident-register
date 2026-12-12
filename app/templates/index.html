@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_info.html" import info_icon %}
 {% set deadline_labels = {"W_TOKU": "termin biegnie", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
-{% block title %}Wokanda – System rejestrowania incydentów{% endblock %}
+{% block title %}Incydenty – System rejestrowania incydentów{% endblock %}
 {% block panel_class %}docket-page{% endblock %}
 {% block content %}
   {% from "_due.html" import next_strip %}
   <div class="title-row">
-    <h1>Wokanda – incydenty według terminu</h1>
+    <h1>Incydenty według terminu</h1>
     <a class="btn btn-accept" href="/incydenty/nowy">Zarejestruj incydent</a>
   </div>
 
@@ -21,19 +21,29 @@
     {% endfor %}
   </nav>
 
-  <form class="filters" method="get" action="/" role="search">
+  <details class="filters-box" open{% if filters.q or filters.opiekun %} data-active="1"{% endif %}>
+  <summary>Szukaj i filtry</summary>
+  <form class="filters" method="get" action="/" role="search" data-autosubmit>
     {% if filters.stan %}<input type="hidden" name="stan" value="{{ filters.stan }}">{% endif %}
     <label>Szukaj <input type="search" name="q" value="{{ filters.q }}" placeholder="numer albo tytuł" maxlength="100"></label>
-    <label class="check"><input type="checkbox" name="moje" value="true" {{ "checked" if filters.moje }}> Tylko moje</label>
+    <label>Opiekun
+      <select name="opiekun">
+        <option value="">wszyscy</option>
+        <option value="ja" {{ "selected" if filters.opiekun == "ja" }}>moje</option>
+        <option value="brak" {{ "selected" if filters.opiekun == "brak" }}>bez opiekuna</option>
+        {% for p in people %}<option value="{{ p.id }}" {{ "selected" if filters.opiekun == p.id | string }}>{{ p.first_name }} {{ p.last_name }}</option>{% endfor %}
+      </select>
+    </label>
     <button type="submit" class="btn-plain">Szukaj</button>
-    {% if filters.stan or filters.q or filters.moje %}<a href="/">Wyczyść filtry</a>{% endif %}
+    {% if filters.stan or filters.q or filters.opiekun %}<a href="/">Wyczyść filtry</a>{% endif %}
   </form>
+  </details>
 
   {% if rows %}
   <div class="table-wrap sheet">
     <table class="incidents docket">
       <thead>
-        <tr><th>Termin {{ info_icon("next_deadline") }}</th><th>Sygnatura</th><th>Sprawa</th><th>Raport do przekazania</th><th>Stan terminu</th><th>Status</th><th>Opiekun</th></tr>
+        <tr><th>Termin {{ info_icon("next_deadline") }}</th><th>Numer</th><th>Incydent</th><th>Raport do przekazania</th><th>Stan terminu</th><th>Status</th><th>Opiekun</th></tr>
       </thead>
       <tbody>
         {% for row in rows %}
@@ -45,16 +55,16 @@
           <td class="nowrap sig"><a href="/incydenty/{{ i.id }}">{{ i.number }}</a></td>
           <td class="case">{{ i.title }}<small class="row-meta">wykryto {{ i.detected_at | local }}</small></td>
           <td class="rep" data-label="Raport">{{ d.report_name if d else "–" }}</td>
-          <td class="dl">{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}{% if d.tentative %}<small>jeśli poważny</small>{% endif %}</span>{% else %}–{% endif %}</td>
+          <td class="dl">{% if d %}<span class="deadline dl-{{ d.status.value | lower }}">{{ deadline_labels[d.status.value] }}<small>{{ time_left(d.due_at) }}{% if d.tentative %}, jeśli poważny{% endif %}</small></span>{% else %}–{% endif %}</td>
           <td class="st" data-label="Status">{% if state == "zamkniete" and d %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ i.status.label }}</span>{% endif %}</td>
-          <td class="own" data-label="Opiekun">{{ row.owner.first_name ~ " " ~ row.owner.last_name if row.owner else "–" }}</td>
+          <td class="own" data-label="Opiekun">{% if row.owner %}{{ row.owner.first_name }} {{ row.owner.last_name }}{% else %}<span class="unowned">bez opiekuna</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   <p class="hint">Liczba incydentów: {{ rows | length }}</p>
-  {% elif filters.stan or filters.q or filters.moje %}
+  {% elif filters.stan or filters.q or filters.opiekun %}
   <p>Brak incydentów spełniających filtry. <a href="/">Pokaż wszystkie</a>.</p>
   {% else %}
   <p>Rejestr jest pusty. <a href="/incydenty/nowy">Zarejestruj pierwszy incydent</a>.</p>

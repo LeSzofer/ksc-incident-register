@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,7 +23,7 @@
     <span id="clock" class="topbar-clock"></span>
     <div class="topbar-user desktop-only">{{ user.first_name }} {{ user.last_name }}<small>{{ ROLE_NAMES[user.role] }}</small></div>
     <button class="theme-toggle btn-plain desktop-only" type="button">Motyw</button>
-    <form method="post" action="/logout">
+    <form method="post" action="/logout" class="desktop-only">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="btn-plain">Wyloguj</button>
     </form>
@@ -36,7 +36,7 @@
           {{ item("/admin/uzytkownicy", "Konta użytkowników") }}
           {{ item("/admin/podmiot", "Dane podmiotu") }}
         {% else %}
-          {{ item("/", "Wokanda") }}
+          {{ item("/", "Incydenty i terminy") }}
           {{ item("/podmiot", "Dane o firmie") }}
           {# części strony „Dane o firmie” – wcięte, żeby nie udawały osobnych stron (ocena F30) #}
           <li class="sub"><a href="/podmiot#csirt">Dane CSIRT</a></li>
@@ -52,6 +52,11 @@
         <li class="mobile-only"><hr></li>
         <li class="mobile-only menu-user">{{ user.first_name }} {{ user.last_name }}<small>{{ ROLE_NAMES[user.role] }}</small></li>
         <li class="mobile-only"><button class="theme-toggle btn-plain" type="button">Motyw</button></li>
+        {# F11: na telefonie „Wyloguj” w menu, nie jako najmocniejszy przycisk belki #}
+        <li class="mobile-only"><form method="post" action="/logout" class="menu-logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-plain">Wyloguj</button>
+        </form></li>
       </ul>
     </nav>
     <main class="content" id="tresc" tabindex="-1">
@@ -63,6 +68,7 @@
 
   <dialog id="session-dialog" class="panel" aria-labelledby="session-dialog-title">
     <p id="session-dialog-title">Czy nadal pracujesz? Bez odpowiedzi sesja wygaśnie za <strong id="session-countdown"></strong>.</p>
+    <p id="session-autosaved" class="hint" hidden>Niezapisaną treść raportu zapisaliśmy jako szkic.</p>
     <button type="button" id="session-extend" class="btn-accept">Tak, pracuję dalej</button>
   </dialog>
 {% endblock %}

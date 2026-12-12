@@ -7,6 +7,7 @@
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
   const saved = localStorage.getItem(THEME_KEY);
   root.dataset.theme = saved || (systemDark.matches ? "dark" : "light");
+  root.classList.remove("no-js"); // F28: bez skryptu menu na telefonie jest zwykłą listą
 
   const EYE =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -32,11 +33,19 @@
     if (!shell || !button) return;
     const mobile = matchMedia("(max-width: 760px)");
     if (!mobile.matches && localStorage.getItem(MENU_KEY) === "1") shell.classList.add("menu-closed");
+    const menu = document.getElementById("menu");
     const sync = () => {
       const open = mobile.matches
         ? shell.classList.contains("menu-open")
         : !shell.classList.contains("menu-closed");
       button.setAttribute("aria-expanded", String(open));
+      menu.inert = !open; // F7: schowane menu poza kolejnością Tab i czytnikiem
+    };
+    const closeMobile = () => {
+      if (!mobile.matches || !shell.classList.contains("menu-open")) return false;
+      shell.classList.remove("menu-open");
+      sync();
+      return true;
     };
     button.addEventListener("click", () => {
       if (mobile.matches) {
@@ -47,6 +56,14 @@
       }
       sync();
     });
+    // F14: Esc i stuknięcie poza menu zamykają je na telefonie; fokus wraca na przycisk
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && closeMobile()) button.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!menu.contains(event.target) && !button.contains(event.target)) closeMobile();
+    });
+    mobile.addEventListener("change", sync);
     sync();
   }
 
@@ -146,8 +163,97 @@
     }
   }
 
+  // F5: formularz treści raportu pamięta niezapisane zmiany – napis przy „Zapisz treść”,
+  // przycisk przekazania czeka na zapis, przeglądarka pyta przed opuszczeniem strony
+  function setupDirtyGuard() {
+    const form = document.querySelector("form[data-dirty-guard]");
+    if (!form) return;
+    const notes = document.querySelectorAll(".dirty-note");
+    const submitButton = document.querySelector(".submit-box button[type=submit]");
+    const sync = () => {
+      const dirty = form.dataset.dirty === "1";
+      for (const note of notes) note.hidden = !dirty;
+      if (submitButton) submitButton.disabled = dirty;
+    };
+    form.addEventListener("input", () => {
+      form.dataset.dirty = "1";
+      sync();
+    });
+    form.addEventListener("saved", sync);
+    form.addEventListener("submit", () => {
+      form.dataset.dirty = "";
+    });
+    window.addEventListener("beforeunload", (event) => {
+      if (form.dataset.dirty === "1") event.preventDefault();
+    });
+  }
+
+  // F9: pod momentem wykrycia na żywo terminy 24 h i 72 h (gdy incydent okaże się poważny)
+  function setupDeadlinePreview() {
+    const format = new Intl.DateTimeFormat("pl-PL", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    for (const out of document.querySelectorAll("[data-deadlines-for]")) {
+      const input = document.getElementById(out.dataset.deadlinesFor);
+      const sync = () => {
+        const start = new Date(input.value); // datetime-local = czas lokalny przeglądarki
+        if (Number.isNaN(start.getTime())) return (out.textContent = "");
+        const after = (hours) => format.format(new Date(start.getTime() + hours * 3_600_000));
+        out.textContent = `: 24 h – do ${after(24)}, 72 h – do ${after(72)}`;
+      };
+      input.addEventListener("input", sync);
+      sync();
+    }
+  }
+
+  // F15: filtr listy (opiekun) działa od razu po wyborze; „Szukaj” zostaje dla pola tekstowego
+  function setupAutosubmit() {
+    for (const form of document.querySelectorAll("form[data-autosubmit]")) {
+      form.addEventListener("change", (event) => {
+        if (event.target.matches("select, input[type=checkbox]")) form.requestSubmit();
+      });
+    }
+  }
+
+  // F13: zakładki przewijane w bok – zanikająca krawędź mówi, że jest ich więcej
+  function setupScrollHints() {
+    for (const bar of document.querySelectorAll(".tabs")) {
+      const sync = () => {
+        bar.classList.toggle("has-more", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
+      };
+      bar.addEventListener("scroll", sync, { passive: true });
+      addEventListener("resize", sync);
+      sync();
+    }
+  }
+
+  // F10: na telefonie filtry listy zwinięte, jeśli żaden nie jest ustawiony
+  function setupFilterBox() {
+    const box = document.querySelector("details.filters-box");
+    if (box && matchMedia("(max-width: 760px)").matches && !box.dataset.active) box.open = false;
+  }
+
+  // F27: pole widoczne tylko gdy wskazane pole różni się od zapisanej wartości
+  function setupShowIfChanged() {
+    for (const box of document.querySelectorAll("[data-show-if-changed]")) {
+      const input = document.getElementById(box.dataset.showIfChanged);
+      const textarea = box.querySelector("textarea");
+      const sync = () => {
+        box.hidden = input.value === box.dataset.original && !textarea?.value;
+      };
+      input.addEventListener("input", sync);
+      sync();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     setupTheme();
+    setupDirtyGuard();
+    setupDeadlinePreview();
+    setupAutosubmit();
+    setupScrollHints();
+    setupFilterBox();
+    setupShowIfChanged();
     setupShowIf();
     setupMenu();
     setupReveal();

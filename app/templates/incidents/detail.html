@@ -7,11 +7,11 @@
 {% block title %}{{ incident.number }} – System rejestrowania incydentów{% endblock %}
 {% block content %}
   {% from "_due.html" import next_strip %}
-  <p class="back"><a href="/">Wróć do wokandy</a></p>
+  <p class="back"><a href="/">Wróć do listy incydentów</a></p>
   <h1>{{ incident.title }}</h1>
   <p class="case-line st-{{ state.value }}"><strong class="sig">{{ incident.number }}</strong>
     {% if state.value == "zamkniete" and pending %}<span class="badge badge-pending">Zamknięty – raport czeka</span>{% else %}<span class="badge">{{ incident.status.label }}</span>{% endif %}
-    <span class="hint">wykryto {{ incident.detected_at | local }} · opiekun {{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</span></p>
+    <span class="hint">wykryto {{ incident.detected_at | local }} · opiekun {% if owner %}{{ owner.first_name }} {{ owner.last_name }}{% else %}<span class="unowned">bez opiekuna</span>{% endif %}</span></p>
   {% if user.role.value == "KIEROWNIK" and incident.owner_id != user.id and state.value == "w-toku" %}
   <form method="post" action="/incydenty/{{ incident.id }}/opieka" class="take-over">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -63,7 +63,7 @@
     <dt>Wystąpienie</dt><dd>{{ incident.occurred_at | local or "nieznane" }}</dd>
     <dt>Opiekun</dt><dd>{{ owner.first_name ~ " " ~ owner.last_name if owner else "–" }}</dd>
     <dt>Incydent poważny</dt>
-    <dd>{{ "tak" if incident.is_serious else "nie" if incident.is_serious == false else "brak oceny (do klasyfikacji)" }}</dd>
+    <dd>{{ "tak" if incident.is_serious else "nie" if incident.is_serious == false else "nie oceniano (odrzucony)" if incident.status.value == "ODRZUCONY" else "brak oceny (do klasyfikacji)" }}</dd>
     {% if incident.closed_at %}<dt>Zakończenie obsługi</dt><dd>{{ incident.closed_at | local }}</dd>{% endif %}
     <dt>Opis</dt><dd class="text">{{ incident.description or "–" }}</dd>
     {% if incident.lessons_learned %}<dt>Wnioski</dt><dd class="text">{{ incident.lessons_learned }}</dd>{% endif %}
@@ -102,12 +102,9 @@
     <p class="hint">Coś się nie zgadza? Popraw dane w formularzu poniżej i wyślij ponownie.</p>
   </div>
   {% endif %}
-  <div class="status-actions">
-    {% for target in targets %}
+  {# kolejność: naprzód (otwarte) → wstecz i odrzucenie zwinięte, pole powodu dopiero po wyborze (F4) #}
+  {% macro status_form(target, f) %}
     {% set backward = target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY" %}
-    {% if target.value == "SKLASYFIKOWANY" %}
-      <p><a class="btn btn-accept" href="?zakladka=analiza">Sklasyfikuj (zakładka Analiza)</a></p>
-    {% else %}
     <form method="post" action="/incydenty/{{ incident.id }}/status{{ '#potwierdz' if target.value in ('ZAMKNIETY', 'ODRZUCONY') }}" class="status-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="target" value="{{ target.value }}">
@@ -137,13 +134,40 @@
         <button type="submit" class="btn-accept">{{ "Rozpocznij analizę" if target.value == "ANALIZA" else "Rozpocznij obsługę" }}</button>
       {% endif %}
     </form>
+  {% endmacro %}
+  <div class="status-actions">
+    {% for target in targets %}
+    {% set alt = (target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY") or target.value == "ODRZUCONY" %}
+    {% if target.value == "SKLASYFIKOWANY" %}
+      <p><a class="btn btn-accept" href="?zakladka=analiza">Sklasyfikuj (zakładka Analiza)</a></p>
+    {% elif not alt %}
+      {{ status_form(target, f) }}
     {% endif %}
+    {% endfor %}
+    {% for target in targets if (target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY") or target.value == "ODRZUCONY" %}
+    <details class="status-alt"{% if f.target == target.value %} open{% endif %}>
+      <summary>{{ "Odrzuć jako fałszywy alarm…" if target.value == "ODRZUCONY" else "Cofnij do analizy…" }}</summary>
+      {{ status_form(target, f) }}
+    </details>
     {% endfor %}
   </div>
   {% endif %}
 
   {% elif tab == "analiza" %}
   <h2>Klasyfikacja (art. 11 ust. 4 UKSC) {{ info_icon("classification") }}</h2>
+  {% set t = thresholds %}
+  {# tylko gdzie szukać progów – wartości zna zespół (decyzja autora 12.12) #}
+  <div class="thresholds-note" role="note">
+    <p><strong>Progi uznania incydentu za poważny</strong> określa rozporządzenie Rady Ministrów (art. 11 ust. 4 UKSC).
+    {% if t.kind == "covered" %}
+    Dla Twojego sektora: rozporządzenie Rady Ministrów z dnia 31 października 2018 r. w sprawie progów uznania incydentu za poważny (Dz. U. poz. 2180), załącznik – obowiązuje do wydania nowego rozporządzenia, nie dłużej niż 12 miesięcy od wejścia w życie nowelizacji z 2026 r. (art. 32 pkt 1 ustawy z dnia 23 stycznia 2026 r., Dz. U. poz. 252).
+    {% elif t.kind == "none" %}
+    Rozporządzenie z 2018 r. (Dz. U. poz. 2180) nie obejmuje Twojego sektora, a nowe rozporządzenie nie zostało jeszcze wydane – oceniasz według kryteriów z art. 11 ust. 4 UKSC (pola poniżej).
+    {% else %}
+    Uzupełnij sektor w „Dane o firmie”, a wskażemy akt właściwy dla Twojego sektora.
+    {% endif %}</p>
+    {% if t.eu_note %}<p>Dla części podmiotów tego sektora progi określiła Komisja Europejska w akcie wykonawczym wydanym na podstawie art. 23 ust. 11 dyrektywy 2022/2555 – wtedy stosuje się te progi (art. 11 ust. 4 UKSC).</p>{% endif %}
+  </div>
   {% if assessment %}
   <dl class="facts">
     <dt>Incydent poważny</dt><dd>{{ "tak" if assessment.is_serious else "nie" }}</dd>
@@ -182,7 +206,12 @@
     <button type="submit" class="btn-accept">Zapisz ocenę</button>
   </form>
   {% elif incident.status.value == "ZAREJESTROWANY" %}
-  <p class="hint">Ocenę zapisuje się w statusie Analiza – rozpocznij analizę w zakładce Podstawowe.</p>
+  <p class="hint">Ocenę zapisuje się w statusie Analiza.</p>
+  <form method="post" action="/incydenty/{{ incident.id }}/status">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="target" value="ANALIZA">
+    <button type="submit" class="btn-accept">Rozpocznij analizę</button>
+  </form>
   {% elif incident.status.value in ("SKLASYFIKOWANY", "OBSLUGA") %}
   <p class="hint">Zmiana oceny: cofnij status do analizy (zakładka Podstawowe), z komentarzem.</p>
   {% endif %}

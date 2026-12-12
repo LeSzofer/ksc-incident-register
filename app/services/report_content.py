@@ -563,9 +563,22 @@ def suggestions(db: Session, report: Report) -> dict[str, str]:
     return {k: str(v) for k, v in hints.items() if v not in (None, "")}
 
 
-def missing_fields(
+@dataclass(frozen=True)
+class Gap:
+    """Brak pola obowiązkowego: najpierw co (nagłówek pola), potem przepis; `key` – kotwica pola
+    na stronie raportu (ocena F8)."""
+
+    key: str
+    text: str
+    basis: str
+
+    def __str__(self) -> str:
+        return f"{self.text} – {self.basis}"
+
+
+def missing_items(
     report: Report, content: dict | None = None, fields: tuple[Field, ...] | None = None
-) -> list[str]:
+) -> list[Gap]:
     """Braki pól obowiązkowych (puste przy raporcie bez formularza)."""
     if content is None:
         content = report.content or {}
@@ -574,6 +587,7 @@ def missing_fields(
     missing = []
     for field in fields:
         value = content.get(field.key)
+        text = None
         if field.kind == "entity":
             labels = {
                 "name": "firma",
@@ -582,23 +596,33 @@ def missing_fields(
             }
             gaps = [labels[k] for k in labels if not (value or {}).get(k)]
             if gaps:
-                missing.append(f"{field.basis}: {', '.join(gaps)} (uzupełnij w „Dane o firmie”)")
+                text = f"{field.heading}: brak – {', '.join(gaps)} (uzupełnij w „Dane o firmie”)"
         elif field.kind == "person":
             if not value:
-                missing.append(f"{field.basis}: wybierz osobę")
+                text = f"{field.heading}: wybierz osobę"
             elif not value.get("verified"):
-                missing.append(f"{field.basis}: {value['name']} nie jest zweryfikowany(a)")
+                text = f"{field.heading}: {value['name']} nie jest zweryfikowany(a)"
         elif field.kind == "times":
             if not (value or {}).get("occurred_at"):
-                missing.append(f"{field.basis}: moment wystąpienia (uzupełnij w danych incydentu)")
+                text = f"{field.heading}: brak momentu wystąpienia (uzupełnij w danych incydentu)"
         elif field.kind in ("changes", "request", "parent"):
             continue  # wyliczane albo ustalone poza formularzem
-        elif field.required and not value:
-            missing.append(f"{field.basis}: {field.heading}")
-        elif field.required_if and content.get(field.required_if[0]) == field.required_if[1]:
-            if not value:
-                missing.append(f"{field.basis}: {field.heading}")
+        elif (field.required and not value) or (
+            field.required_if
+            and content.get(field.required_if[0]) == field.required_if[1]
+            and not value
+        ):
+            text = field.heading
+        if text:
+            missing.append(Gap(field.key, text, field.basis))
     return missing
+
+
+def missing_fields(
+    report: Report, content: dict | None = None, fields: tuple[Field, ...] | None = None
+) -> list[str]:
+    """Braki jako tekst (komunikat błędu, liczniki): „Czas trwania – art. 12 ust. 1 pkt 4 UKSC”."""
+    return [str(gap) for gap in missing_items(report, content, fields)]
 
 
 def save_content(db: Session, report: Report, *, by: User, data: dict[str, str]) -> None:

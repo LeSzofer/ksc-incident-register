@@ -110,7 +110,8 @@ def test_pracownik_tylko_oglada(web, db, manager):
     login(web)
     page = web.get("/podmiot").text
     assert "Uzupełnia je Kierownik" in page and "Zapisz dane" not in page
-    assert 'name="regon" value="" maxlength="14" disabled' in page
+    assert 'name="regon"' not in page and "<dt>REGON</dt><dd>–</dd>" in page  # odczyt (F23)
+    assert 'id="csirt"' in page and 'id="iod"' in page  # kotwice z menu działają
     response = web.post("/podmiot", data=FULL | {"csrf_token": csrf_of(web.get("/"))})
     assert response.status_code == 403
     assert db.get(Entity, 1).registry_number is None

@@ -60,14 +60,14 @@ def state_of(status: IncidentStatus) -> State:
     return next(state for state, statuses in STATE_STATUSES.items() if status in statuses)
 
 
-# Zakładki wokandy (przegląd I19): stany plus „zaległe raporty” – zamknięte, a raport nadal
+# Zakładki listy (przegląd I19): stany plus „zamknięte – raport czeka” – zamknięte, a raport nadal
 # do przekazania. Pusta wartość = wszystkie.
 OWED = "zalegle"
-TABS = {
+TABS = {  # decyzja autora nr 23: nazwa jak plakietka, po „Zamknięte” (F1)
     "": "Wszystkie",
     State.W_TOKU.value: "W toku",
-    OWED: "Zaległe raporty",
     State.ZAMKNIETE.value: "Zamknięte",
+    OWED: "Zamknięte – raport czeka",
     State.ODRZUCONE.value: "Odrzucone",
 }
 
@@ -265,6 +265,7 @@ def list_incidents(
     now: datetime,
     search: str = "",
     owner_id: int | None = None,
+    unowned: bool = False,
 ) -> list[Row]:
     """Wokanda: najpierw incydenty z terminem (od najwcześniejszego, więc przekroczone na górze),
     potem bez terminu – od najnowszego wykrycia (decyzja autora 08.12, kierunek „Wokanda”)."""
@@ -279,6 +280,8 @@ def list_incidents(
         )
     if owner_id is not None:
         query = query.where(Incident.owner_id == owner_id)
+    if unowned:  # F12: incydenty, za które nikt nie odpowiada
+        query = query.where(Incident.owner_id.is_(None))
     rows = db.execute(query.order_by(Incident.detected_at.desc(), Incident.id.desc())).all()
 
     reports: dict[int, list[Report]] = defaultdict(list)

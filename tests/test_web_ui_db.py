@@ -39,7 +39,7 @@ def test_administrator_trafia_do_panelu(web, db):
     login(web, "admin")
     assert web.get("/").headers["location"] == "/admin/uzytkownicy"
     page = web.get("/admin/uzytkownicy").text
-    assert "Konta użytkowników" in page and "Wokanda" not in page
+    assert "Konta użytkowników" in page and "Incydenty i terminy" not in page
     assert 'href="/admin/uzytkownicy" aria-current="page"' in page
     assert "EnergoSieć Testowa sp. z o.o." in page  # nazwa w nagłówku
     assert "nie dotyczy" in page  # Administratora się nie weryfikuje (decyzja 13)
@@ -51,8 +51,8 @@ def test_administrator_trafia_do_panelu(web, db):
 @pytest.mark.parametrize(
     ("role", "present", "absent"),
     [
-        (Role.PRACOWNIK, ["Wokanda", "Dane CSIRT"], ["Zmień PIN", "Notatki"]),
-        (Role.KIEROWNIK, ["Wokanda", "Weryfikacja użytkowników", "Zmień PIN"], []),
+        (Role.PRACOWNIK, ["Incydenty i terminy", "Dane CSIRT"], ["Zmień PIN", "Notatki"]),
+        (Role.KIEROWNIK, ["Incydenty i terminy", "Weryfikacja użytkowników", "Zmień PIN"], []),
     ],
 )
 def test_menu_wg_roli(web, db, role, present, absent):

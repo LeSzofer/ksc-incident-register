@@ -36,7 +36,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <p>Zablokowane do {{ u.locked_until | local }}</p>
             <label>Powód <input name="reason" maxlength="500" required placeholder="np. osobiste stawiennictwo"></label>
-            <button type="submit" class="btn-decision">Odblokuj</button>
+            <button type="submit" class="btn-plain">Odblokuj</button>
           </form>
           {% endif %}
         </td>

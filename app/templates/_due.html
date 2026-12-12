@@ -4,7 +4,7 @@
 {% set words = {"W_TOKU": "termin biegnie", "ZBLIZAJACY": "zbliża się", "PRZEKROCZONY": "przekroczony"} %}
 <section class="due due-{{ status.value | lower }}" aria-label="{{ label }}">
   <p class="due-time"><span class="due-label">{{ label }}</span><strong>{{ left }}</strong></p>
-  <p class="due-what"><b>{{ name }}</b>{% if context %} – {{ context }}{% endif %}
+  <p class="due-what">{% if name %}<b>{{ name }}</b>{% endif %}{% if context %} – {{ context }}{% endif %}
     <span class="due-meta">termin {{ due_at | local }} · <span class="due-state">{{ words.get(status.value, "") }}{% if tentative %}, jeśli incydent okaże się poważny{% endif %}</span>{% if basis %} · {{ basis }}{% endif %}</span></p>
   {% if href %}<a class="btn btn-accept" href="{{ href }}">{{ action }}</a>{% endif %}
 </section>
@@ -12,6 +12,7 @@
 
 {% macro next_strip(d, incident, time_left, label="Najbliższy termin", context=none) -%}
 {% if d.report_id %}{% set href, action = "/incydenty/" ~ incident.id ~ "/raporty/" ~ d.report_id, "Otwórz raport" %}
+{% elif d.tentative and incident.status.value == "ZAREJESTROWANY" %}{% set href, action = "/incydenty/" ~ incident.id ~ "#zmien-status", "Rozpocznij analizę" %}{# ocenę zapisuje się w Analizie – najpierw zmiana statusu (F3) #}
 {% elif d.tentative %}{% set href, action = "/incydenty/" ~ incident.id ~ "?zakladka=analiza", "Oceń incydent" %}
 {% else %}{% set href, action = "/incydenty/" ~ incident.id ~ "?zakladka=raporty", "Otwórz raporty" %}{% endif %}
 {{ due_strip(label, d.report_name, d.due_at, d.status, d.basis, time_left(d.due_at), href, action, context, d.tentative) }}

@@ -2,16 +2,16 @@
 {% from "_info.html" import info_icon %}
 {% block title %}Edycja {{ incident.number }} – System rejestrowania incydentów{% endblock %}
 {% block content %}
-  <p><a href="/incydenty/{{ incident.id }}">Wróć do incydentu</a></p>
-  <h1>Edycja danych</h1>
-  <p><strong>{{ incident.number }}</strong></p>
+  <p class="back"><a href="/incydenty/{{ incident.id }}">Wróć do incydentu</a></p>
+  <h1>Edycja: {{ incident.title }}</h1>
+  <p class="case-line"><strong class="sig">{{ incident.number }}</strong> <span class="badge">{{ incident.status.label }}</span></p>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/incydenty/{{ incident.id }}/edycja">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <p><label>Tytuł <input name="title" value="{{ form.title or '' }}" maxlength="300" required></label></p>
     <p><span class="field-head"><label for="f-detected">Moment wykrycia (czas polski)</label>{{ info_icon("detected_at") }}</span>
       <input id="f-detected" type="datetime-local" name="detected_at" value="{{ form.detected_at or '' }}" max="{{ max_time }}" required></p>
-    <p><span class="field-head"><label for="f-reason">Powód zmiany momentu wykrycia (tylko przy jego zmianie)</label>{{ info_icon("detected_change_reason") }}</span>
+    <p data-show-if-changed="f-detected" data-original="{{ original_detected }}"><span class="field-head"><label for="f-reason">Powód zmiany momentu wykrycia</label>{{ info_icon("detected_change_reason") }}</span>
       <textarea id="f-reason" name="reason" rows="2">{{ form.reason or '' }}</textarea></p>
     <p><span class="field-head"><label for="f-occurred">Moment wystąpienia (opcjonalnie – jeśli znany)</label>{{ info_icon("occurred_at") }}</span>
       <input id="f-occurred" type="datetime-local" name="occurred_at" value="{{ form.occurred_at or '' }}" max="{{ max_time }}"></p>
