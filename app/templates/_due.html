@@ -12,7 +12,7 @@
 
 {% macro next_strip(d, incident, time_left, label="Najbliższy termin", context=none) -%}
 {% if d.report_id %}{% set href, action = "/incydenty/" ~ incident.id ~ "/raporty/" ~ d.report_id, "Otwórz raport" %}
-{% elif d.tentative and incident.status.value == "ZAREJESTROWANY" %}{% set href, action = "/incydenty/" ~ incident.id ~ "#zmien-status", "Rozpocznij analizę" %}{# ocenę zapisuje się w Analizie – najpierw zmiana statusu (F3) #}
+{% elif d.tentative and incident.status.value == "ZAREJESTROWANY" %}{% set href, action = "/incydenty/" ~ incident.id ~ "#zmien-status", "Rozpocznij analizę" %}{# ocenę zapisuje się w Analizie – najpierw zmiana statusu #}
 {% elif d.tentative %}{% set href, action = "/incydenty/" ~ incident.id ~ "?zakladka=analiza", "Oceń incydent" %}
 {% else %}{% set href, action = "/incydenty/" ~ incident.id ~ "?zakladka=raporty", "Otwórz raporty" %}{% endif %}
 {{ due_strip(label, d.report_name, d.due_at, d.status, d.basis, time_left(d.due_at), href, action, context, d.tentative) }}

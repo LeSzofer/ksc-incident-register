@@ -140,14 +140,20 @@ Fałszywy alarm – status końcowy `ODRZUCONY`:
 
 Diagram ERD powstanie po zaprojektowaniu migracji (etap 2).
 
-## 7. Architektura (wstępna)
+## 7. Architektura
 
 ```
-Przeglądarka ──HTTP──> FastAPI (Jinja2 + HTMX UI, REST API dla wybranych zasobów)
+Przeglądarka ──HTTP──> FastAPI: strony Jinja2 renderowane na serwerze + własny JavaScript
+                       (bez zewnętrznych bibliotek – CSP default-src 'self'); wydruk do PDF
+                       z przeglądarki (FR-08)
                           │
-                          ├── services/deadlines.py   (silnik terminów – czysta logika, testowana jednostkowo)
-                          ├── services/reports.py     (szablony + walidacja kompletności)
-                          ├── services/pdf.py         (WeasyPrint)
+                          ├── api/                       (strony i formularze: incydenty, raporty,
+                          │                               logowanie, panel Administratora i Kierownika)
+                          ├── services/deadlines.py      (silnik terminów – czysta logika)
+                          ├── services/incident_workflow.py, report_rules.py (statusy i reguły raportów)
+                          ├── services/report_content.py (pola raportów wg art. 12, 12a, 12b, kompletność)
+                          ├── services/register.py       (lista, najbliższy termin, raporty incydentu)
+                          ├── models/ + audit            (SQLAlchemy, dziennik zmian po każdym zapisie)
                           └── SQLAlchemy ──> PostgreSQL
 ```
 

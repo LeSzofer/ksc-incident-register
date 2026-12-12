@@ -1,5 +1,5 @@
 """Wartości do pokazania na stronie: czas polski, wartości z dziennika zmian, e-mail, telefon
-i opis wpisów dziennika na zakładce Historia (ocena wyglądu F22, F27)."""
+i opis wpisów dziennika na zakładce Historia."""
 
 import re
 from datetime import datetime

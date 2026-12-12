@@ -162,7 +162,7 @@ def test_strona_raportu_zapis_i_odczyt(web, db, clock, setup):
     url = f"/incydenty/{incident.id}/raporty/{report.id}"
     page = web.get(url).text
     assert "Do oznaczenia „przekazany” brakuje" in page and "art. 12 ust. 1 pkt 5 UKSC" in page
-    assert '<div class="notice" role="note">' in page  # przy wejściu bez alarmu (ocena F19)
+    assert '<div class="notice" role="note">' in page  # przy wejściu bez alarmu
     # błąd z przeglądarki: niezapisany szkic pokazywał puste dane podmiotu i zgłaszał je jako braki
     assert "KRS 0000123456" in page and "uzupełnij w „Dane o firmie”" not in page
     tab = web.get(f"/incydenty/{incident.id}?zakladka=raporty").text

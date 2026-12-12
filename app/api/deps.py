@@ -40,10 +40,10 @@ templates.env.globals["ROLE_NAMES"] = {
 
 templates.env.filters["local"] = local_time
 templates.env.filters["audit_value"] = audit_value
-templates.env.filters["email"] = display_email  # domena z polskimi znakami (ocena F27)
-templates.env.filters["phone"] = display_phone  # jeden zapis numeru (ocena F27)
+templates.env.filters["email"] = display_email  # domena z polskimi znakami
+templates.env.filters["phone"] = display_phone  # jeden zapis numeru
 templates.env.globals["HELP"] = HELP  # wyjaśnienia pól – ikonka (i), szablon _info.html
-templates.env.globals["HELP_NAMES"] = HELP_NAMES  # nazwa pola w opisie ikonki (ocena F42)
+templates.env.globals["HELP_NAMES"] = HELP_NAMES  # nazwa pola w opisie ikonki
 templates.env.globals["state_of"] = state_of  # kolor wiersza listy incydentów (moduł 5b)
 
 

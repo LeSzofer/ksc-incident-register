@@ -113,7 +113,7 @@ def verify_submit(
     pin: Text,
     user_ids: Annotated[list[int], Form()] = [],  # noqa: B006 – FastAPI kopiuje domyślną listę
 ):
-    """Zaznaczone osoby potwierdzone jednym PIN-em (ocena F26)."""
+    """Zaznaczone osoby potwierdzone jednym PIN-em."""
     users = [_get_user(db, user_id) for user_id in user_ids]
     try:
         verify_users(db, session.user, users, pin, now=now)

@@ -140,7 +140,7 @@ HELP = {
     ),
 }
 
-# Nazwa pola do opisu ikonki (i) dla czytnika ekranu: „Wyjaśnienie: …” (ocena F42)
+# Nazwa pola do opisu ikonki (i) dla czytnika ekranu: „Wyjaśnienie: …”
 HELP_NAMES = {
     "registry_number": "numer z właściwego rejestru",
     "regon": "REGON",

@@ -7,7 +7,7 @@
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
   const saved = localStorage.getItem(THEME_KEY);
   root.dataset.theme = saved || (systemDark.matches ? "dark" : "light");
-  root.classList.remove("no-js"); // F28: bez skryptu menu na telefonie jest zwykłą listą
+  root.classList.remove("no-js"); // bez skryptu menu na telefonie jest zwykłą listą
 
   const EYE =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -39,7 +39,7 @@
         ? shell.classList.contains("menu-open")
         : !shell.classList.contains("menu-closed");
       button.setAttribute("aria-expanded", String(open));
-      menu.inert = !open; // F7: schowane menu poza kolejnością Tab i czytnikiem
+      menu.inert = !open; // schowane menu poza kolejnością Tab i czytnikiem
     };
     const closeMobile = () => {
       if (!mobile.matches || !shell.classList.contains("menu-open")) return false;
@@ -56,7 +56,7 @@
       }
       sync();
     });
-    // F14: Esc i stuknięcie poza menu zamykają je na telefonie; fokus wraca na przycisk
+    // Esc i stuknięcie poza menu zamykają je na telefonie; fokus wraca na przycisk
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && closeMobile()) button.focus();
     });
@@ -111,7 +111,7 @@
   }
 
   // Dymek (i) liczony względem okna (position: fixed): tabela z przewijaniem go nie przytnie,
-  // a przy krawędzi ekranu dosuwa się do środka albo otwiera pod ikonką (ocena F12).
+  // a przy krawędzi ekranu dosuwa się do środka albo otwiera pod ikonką.
   // Bez skryptu dymek zostaje w zwykłym miejscu nad ikonką.
   function placeTip(info) {
     const tip = info.querySelector(".info-tip");
@@ -151,7 +151,7 @@
     if (event.target.closest("[data-print]")) window.print();
   });
 
-  // pole zależne (np. „które państwa” po „tak”) widoczne tylko przy tej odpowiedzi (ocena F20);
+  // pole zależne (np. „które państwa” po „tak”) widoczne tylko przy tej odpowiedzi;
   // bez skryptu pole zostaje widoczne, a serwer i tak czyści je przy innej odpowiedzi
   function setupShowIf() {
     for (const section of document.querySelectorAll("[data-show-if]")) {
@@ -163,7 +163,7 @@
     }
   }
 
-  // F5: formularz treści raportu pamięta niezapisane zmiany – napis przy „Zapisz treść”,
+  // formularz treści raportu pamięta niezapisane zmiany – napis przy „Zapisz treść”,
   // przycisk przekazania czeka na zapis, przeglądarka pyta przed opuszczeniem strony
   function setupDirtyGuard() {
     const form = document.querySelector("form[data-dirty-guard]");
@@ -188,7 +188,7 @@
     });
   }
 
-  // F9: pod momentem wykrycia na żywo terminy 24 h i 72 h (gdy incydent okaże się poważny)
+  // pod momentem wykrycia na żywo terminy 24 h i 72 h (gdy incydent okaże się poważny)
   function setupDeadlinePreview() {
     const format = new Intl.DateTimeFormat("pl-PL", {
       day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -206,7 +206,7 @@
     }
   }
 
-  // F15: filtr listy (opiekun) działa od razu po wyborze; „Szukaj” zostaje dla pola tekstowego
+  // filtr listy (opiekun) działa od razu po wyborze; „Szukaj” zostaje dla pola tekstowego
   function setupAutosubmit() {
     for (const form of document.querySelectorAll("form[data-autosubmit]")) {
       form.addEventListener("change", (event) => {
@@ -215,7 +215,7 @@
     }
   }
 
-  // F13: zakładki przewijane w bok – zanikająca krawędź mówi, że jest ich więcej
+  // zakładki przewijane w bok – zanikająca krawędź mówi, że jest ich więcej
   function setupScrollHints() {
     for (const bar of document.querySelectorAll(".tabs")) {
       const sync = () => {
@@ -227,13 +227,13 @@
     }
   }
 
-  // F10: na telefonie filtry listy zwinięte, jeśli żaden nie jest ustawiony
+  // na telefonie filtry listy zwinięte, jeśli żaden nie jest ustawiony
   function setupFilterBox() {
     const box = document.querySelector("details.filters-box");
     if (box && matchMedia("(max-width: 760px)").matches && !box.dataset.active) box.open = false;
   }
 
-  // F27: pole widoczne tylko gdy wskazane pole różni się od zapisanej wartości
+  // pole widoczne tylko gdy wskazane pole różni się od zapisanej wartości
   function setupShowIfChanged() {
     for (const box of document.querySelectorAll("[data-show-if-changed]")) {
       const input = document.getElementById(box.dataset.showIfChanged);

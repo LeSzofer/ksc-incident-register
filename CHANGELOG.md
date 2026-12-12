@@ -36,9 +36,25 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - ochrona formularzy przed CSRF, nagłówki bezpieczeństwa (CSP, X-Frame-Options, nosniff, Referrer-Policy, no-store),
   - panel Administratora: konta (hasło jednorazowe pokazane raz, rola, dezaktywacja, reset hasła i PIN-u), min. 1 aktywny Administrator i Kierownik, podstawowe dane podmiotu,
   - PIN Kierownika (6 cyfr, bez prostych wzorców, blokada po 5 błędach do resetu) i weryfikacja danych Kierowników i Pracowników PIN-em (FR-17).
+- Interfejs (moduł 5):
+  - lista incydentów według najbliższego terminu z paskiem „Najbliższy termin”, zakładkami stanu (w toku, zamknięte, zamknięte z raportem do przekazania, odrzucone), wyszukiwaniem i filtrem opiekuna,
+  - rejestracja i edycja incydentu (zmiana momentu wykrycia z powodem w dzienniku), zmiana statusu, „Przejmij opiekę” dla Kierownika,
+  - klasyfikacja wg kryteriów art. 11 ust. 4 z informacją, który akt określa progi dla sektora podmiotu,
+  - historia: statusy i dziennik zmian z nazwami pól i osób,
+  - dane o firmie (część Kierownika) i dane właściwego CSIRT,
+  - wygląd jasny i ciemny, wersja na telefon, dostępność (WCAG 2.1 AA: fokus, czytniki ekranu, obszary dotyku 44 px).
+- Raporty do CSIRT (moduł 6):
+  - wczesne ostrzeżenie, zgłoszenie, sprawozdania okresowe, z postępu i końcowe oraz uzupełnienia – pola wg art. 12, 12a i 12b w brzmieniu ustawy, grupowane, z oznaczaniem tajemnic (art. 12 ust. 8),
+  - kontrola kompletności z odnośnikami do brakujących pól, oznaczenie „przekazany” z numerem referencyjnym, terminy kolejnych raportów liczone od przekazania,
+  - zakładka Raporty: do przekazania (z czasem do terminu) i przekazane,
+  - widok do druku / PDF z danymi identyfikacyjnymi podmiotu; szkic wyraźnie oznaczony.
+- Potwierdzenie z podsumowaniem przed krokami nieodwracalnymi (przekazanie raportu, zamknięcie, odrzucenie); ostrzeżenie o niezapisanych zmianach i zapis szkicu raportu przed wygaśnięciem sesji.
+- Weryfikacja kilku osób jednym PIN-em.
 
 ### Changed
 - Sesja: okno „Czy nadal pracujesz?” po 1 h bezczynności zamiast 30 min (decyzja autora).
+- Wydruk do PDF z przeglądarki zamiast generowania PDF na serwerze (decyzja autora).
+- Sprawozdanie końcowe przekazuje się po zamknięciu incydentu; gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b).
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
 
 ### Fixed

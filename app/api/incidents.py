@@ -304,7 +304,7 @@ def status_submit(
             status_form=form,
         )
     if target in FINAL_TARGETS and confirm != "tak":
-        # zamknięcia i odrzucenia nie da się cofnąć: najpierw podsumowanie, nic nie zapisane (F4)
+        # zamknięcia i odrzucenia nie da się cofnąć: najpierw podsumowanie, nic nie zapisane
         db.rollback()
         return _detail(
             request,
@@ -317,7 +317,7 @@ def status_submit(
             status_confirm=target,
         )
     db.commit()
-    # po przejściu do Analizy od razu zakładka oceny – kolejny krok to klasyfikacja (F3)
+    # po przejściu do Analizy od razu zakładka oceny – kolejny krok to klasyfikacja
     return _back(incident, "analiza" if target == "ANALIZA" else "podstawowe", "status")
 
 
@@ -421,7 +421,7 @@ def submitted_submit(
             submit_form={"submitted_at": submitted_at, "reference_number": reference_number},
         )
     if confirm != "tak":
-        # nie do cofnięcia: najpierw podsumowanie z wynikiem „w terminie”, nic nie zapisane (F3)
+        # nie do cofnięcia: najpierw podsumowanie z wynikiem „w terminie”, nic nie zapisane
         db.rollback()
         incident = _incident(db, incident_id)
         return _report_page(
@@ -542,7 +542,7 @@ def edit_submit(
 
 @router.post("/{incident_id}/opieka", dependencies=[Depends(check_csrf)])
 def take_over_submit(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
-    """„Przejmij opiekę” jednym kliknięciem (ocena F37) – ta sama ścieżka co edycja, więc te same
+    """„Przejmij opiekę” jednym kliknięciem – ta sama ścieżka co edycja, więc te same
     zasady: Kierownik albo obecny opiekun (decyzja autora nr 17), incydent w toku."""
     incident = _incident(db, incident_id)
     try:
@@ -609,7 +609,7 @@ def _report_page(
         for r in report_deadlines(entity.entity_type if entity else None, incident, siblings, now)
         if r.report.id == report.id
     )
-    suggested: set[str] = set()  # pola wypełnione podpowiedzią – jeszcze niezapisane (F5)
+    suggested: set[str] = set()  # pola wypełnione podpowiedzią – jeszcze niezapisane
     if form is None:
         form = {k: v for k, v in content.items() if isinstance(v, str)}
         for key in ("reporter", "contact"):

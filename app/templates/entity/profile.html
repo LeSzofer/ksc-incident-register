@@ -27,7 +27,7 @@
   </dl>
 
   {% if not editable %}
-  {# F23: kto nie edytuje, dostaje odczyt, nie wyłączony formularz #}
+  {# kto nie edytuje, dostaje odczyt, nie wyłączony formularz #}
   {% macro row(label, value) %}<dt>{{ label }}</dt><dd>{{ value or "–" }}</dd>{% endmacro %}
   {% set ns = namespace(type="", sector="", size="") %}
   {% for value, name in entity_types.items() if value.value == form.entity_type %}{% set ns.type = name %}{% endfor %}

@@ -5,7 +5,7 @@
   <label class="secret"><input type="checkbox" name="secret_{{ field.key }}" value="tak" {{ "checked" if form.secret.get(field.key) }}> tajemnica prawnie chroniona</label>
   {% endif %}
 {% endmacro %}
-{# podstawa pod nagłówkiem pola: przepis i jego brzmienie słowo w słowo (ocena F18) #}
+{# podstawa pod nagłówkiem pola: przepis i jego brzmienie słowo w słowo #}
 {% macro basis_line(field) -%}
   {{ field.basis }}{% if field.quote %}: „{{ field.label }}”{% endif %}{% if field.required_if %} – wymagane przy odpowiedzi „tak”{% endif %}
 {%- endmacro %}
