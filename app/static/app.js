@@ -186,6 +186,7 @@
     window.addEventListener("beforeunload", (event) => {
       if (form.dataset.dirty === "1") event.preventDefault();
     });
+    sync(); // po nieudanym zapisie strona przychodzi już z niezapisaną treścią
   }
 
   // pod momentem wykrycia na żywo terminy 24 h i 72 h (gdy incydent okaże się poważny)

@@ -600,6 +600,7 @@ def _report_page(
     status_code=200,
     submit_form=None,
     submit_confirm=None,
+    unsaved=False,
 ):
     content = current_content(db, report) if has_form(report) else report.content or {}
     entity = db.get(Entity, 1)
@@ -639,6 +640,7 @@ def _report_page(
         submit_form=submit_form or {},
         submit_confirm=submit_confirm,
         suggested=suggested,
+        unsaved=unsaved,
         own=own,
         time_left=lambda due: time_left(due, now),
     )
@@ -683,6 +685,7 @@ async def report_submit(
             form=form,
             error=str(error),
             status_code=status.HTTP_400_BAD_REQUEST,
+            unsaved=True,  # wpisana treść jest tylko na stronie – ostrzeżenie przy wyjściu działa
         )
     db.commit()
     url = f"/incydenty/{incident.id}/raporty/{report.id}?info=zapisano"

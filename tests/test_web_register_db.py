@@ -55,7 +55,6 @@ def test_filtry_w_adresie(employee_web, db):
     page = employee_web.get("/?q=ddos").text
     assert "DDoS portalu" in page and "Fałszywy alarm" not in page
     assert "Brak incydentów spełniających filtry" in employee_web.get("/?opiekun=ja").text
-    assert "Brak incydentów spełniających filtry" in employee_web.get("/?moje=true").text  # dawny
     assert "DDoS portalu" in employee_web.get("/?stan=cokolwiek").text  # zły filtr = wszystkie
     page = employee_web.get("/?q=ddos&opiekun=brak").text  # zakładki zachowują filtry
     assert 'href="/?stan=w-toku&amp;q=ddos&amp;opiekun=brak"' in page

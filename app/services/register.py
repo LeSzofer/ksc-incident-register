@@ -2,7 +2,7 @@
 
 Decyzje autora (KSC-notatki/DECYZJE-MODUL5.md, 6–8): kolumny numer, tytuł, status, wykryto,
 opiekun, najbliższy termin; wszyscy (Kierownik, Pracownik) widzą cały rejestr; filtry: stan,
-szukaj po numerze i tytule, tylko moje.
+szukaj po numerze i tytule, filtr opiekuna.
 
 Najbliższy termin = najwcześniejszy termin raportu, który nie został przekazany i nie jest
 „nie dotyczy”. Terminy liczy silnik z modułu 1 – w bazie są tylko fakty (wykrycie, przekazanie,

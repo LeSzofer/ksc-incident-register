@@ -40,7 +40,7 @@
   <p role="status">Raport kompletny – można go przekazać systemem z art. 46 i oznaczyć jako przekazany.</p>
   {% endif %}
 
-  <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form"{% if editable %} data-dirty-guard{% endif %}>
+  <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form"{% if editable %} data-dirty-guard{% if unsaved %} data-dirty="1"{% endif %}{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if editable %}<p class="hint">Pola bez dopisku „opcjonalnie” są obowiązkowe. Zaznaczenie „tajemnica prawnie chroniona” oznacza treść pola w raporcie (art. 12 ust. 8 UKSC).</p>{% endif %}
     {% for field in fields %}

@@ -260,3 +260,13 @@ def test_gdzie_szukac_progow_wg_sektora(web_user, db, incident):
     assert "Dz. U. poz. 2180" in tab and "art. 32 pkt 1" in tab
     assert "smart metering" not in tab  # bez ściągi z wartościami (decyzja autora 12.12)
     assert 'name="justification"' in tab  # ocena nadal ręczna
+
+
+def test_po_bledzie_zapisu_tresc_oznaczona_jako_niezapisana(web_user, db, incident):
+    _status(web_user, incident, "ANALIZA")
+    _classify(web_user, incident)
+    early = _report(db, incident, ReportType.EARLY_WARNING)
+    response = _post(web_user, incident, f"raporty/{early.id}", duration="x" * 10_001)
+    assert response.status_code == 400 and 'data-dirty="1"' in response.text
+    page = web_user.get(f"/incydenty/{incident.id}/raporty/{early.id}").text
+    assert 'data-dirty="1"' not in page  # zwykłe wejście – bez znacznika
