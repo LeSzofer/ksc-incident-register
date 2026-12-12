@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ report_name }} – {{ incident.number }} (wydruk){% endblock %}
-{% macro secret(key) %}{% if (content.secret or {}).get(key) %}<span class="print-secret">Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC</span>{% endif %}{% endmacro %}
+{% macro secret(key) %}{% if (content.secret or {}).get(key) %}<span class="print-secret">Tajemnica prawnie chroniona – {{ "art. 12 ust. 8 UKSC" if report.report_type.value in ("EARLY_WARNING", "NOTIFICATION") else "art. 12 ust. 8 UKSC stosowany odpowiednio" }}</span>{% endif %}{% endmacro %}
 {% block body %}
 <div class="print-page">
   <div class="print-actions">
@@ -11,14 +11,14 @@
   <p role="alert" class="no-print">Raport niekompletny – brakuje {{ missing | length }} pól obowiązkowych (lista na stronie raportu).</p>
   {% endif %}
   {% if not report.submitted_at %}
-  <p class="print-draft">Szkic – nie przekazano do CSIRT</p>
+  <p class="print-draft">Szkic – nie przekazano {{ "Prezesowi UODO" if report.report_type.value == "UODO" else "do CSIRT" }}</p>
   <p class="print-draft-mark" aria-hidden="true">SZKIC</p>
   {% endif %}
   <header>
     <p class="print-meta">{{ incident.number }} · {{ incident.title }}</p>
     <h1>{{ report_name }}</h1>
     <p class="print-meta">
-      {% if report.submitted_at %}Przekazano {{ report.submitted_at | local }} systemem z art. 46 ust. 1 UKSC, nr referencyjny {{ report.reference_number }}{% else %}Wydruk z {{ now | local }}{% endif %}
+      {% if report.submitted_at %}Przekazano {{ report.submitted_at | local }} {{ "Prezesowi UODO" if report.report_type.value == "UODO" else "systemem z art. 46 ust. 1 UKSC" }}, nr referencyjny {{ report.reference_number }}{% else %}Wydruk z {{ now | local }}{% endif %}
     </p>
   </header>
 
@@ -62,6 +62,8 @@
     {% set v = content[field.key] %}
     {% if field.kind == "entity" %}
       <p>{{ (v or {}).name or "–" }}; numer z właściwego rejestru: {{ (v or {}).registry_number or "–" }}; siedziba i adres: {{ (v or {}).address or "–" }}</p>
+    {% elif field.kind == "dpo" %}
+      <p>{{ (v or {}).name or "–" }}; e-mail: {{ (v or {}).email | email if (v or {}).email else "–" }}; telefon: {{ (v or {}).phone | phone if (v or {}).phone else "–" }}</p>
     {% elif field.kind == "person" %}
       <p>{% if v %}{{ v.name }}, tel. {{ v.phone | phone }}, {{ v.email | email }}{% else %}–{% endif %}</p>
     {% elif field.kind == "times" %}

@@ -38,7 +38,7 @@ class Field:
     key: str
     label: str  # brzmienie przepisu (albo opis założenia projektu)
     basis: str
-    # entity | person | times | text | textarea | choice | changes | request | parent
+    # entity | dpo | person | times | text | textarea | choice | changes | request | parent
     kind: str
     required: bool = True
     choices: dict | None = None
@@ -338,6 +338,58 @@ SUPPLEMENT = (
         quote=False,
     ),
 )
+
+
+def _rodo(lit: str) -> str:
+    return f"art. 33 ust. 3 lit. {lit} RODO"
+
+
+_UODO_GROUP = "Zgłoszenie naruszenia (art. 33 ust. 3 RODO)"
+UODO = (  # decyzja autora nr 32 – pola art. 33 ust. 3 lit. a–d w brzmieniu rozporządzenia
+    Field(
+        "breach_nature",
+        "opisywać charakter naruszenia ochrony danych osobowych, w tym w miarę możliwości "
+        "wskazywać kategorie i przybliżoną liczbę osób, których dane dotyczą, oraz kategorie "
+        "i przybliżoną liczbę wpisów danych osobowych, których dotyczy naruszenie",
+        _rodo("a"),
+        "textarea",
+        title="Charakter naruszenia, kategorie i liczba osób oraz wpisów",
+        group=_UODO_GROUP,
+    ),
+    Field(
+        "dpo",
+        "zawierać imię i nazwisko oraz dane kontaktowe inspektora ochrony danych lub oznaczenie "
+        "innego punktu kontaktowego, od którego można uzyskać więcej informacji",
+        _rodo("b"),
+        "dpo",
+        title="Inspektor ochrony danych albo punkt kontaktowy",
+    ),
+    Field(
+        "breach_consequences",
+        "opisywać możliwe konsekwencje naruszenia ochrony danych osobowych",
+        _rodo("c"),
+        "textarea",
+        title="Możliwe konsekwencje",
+    ),
+    Field(
+        "breach_measures",
+        "opisywać środki zastosowane lub proponowane przez administratora w celu zaradzenia "
+        "naruszeniu ochrony danych osobowych, w tym w stosownych przypadkach środki w celu "
+        "zminimalizowania jego ewentualnych negatywnych skutków",
+        _rodo("d"),
+        "textarea",
+        title="Środki zaradcze",
+    ),
+    Field(
+        "delay_reasons",
+        "wyjaśnienie przyczyn opóźnienia",
+        "art. 33 ust. 1 RODO",
+        "textarea",
+        required=False,
+        title="Przyczyny opóźnienia – gdy zgłoszenie po 72 godzinach",
+        group="Po terminie",
+    ),
+)
 FORMS: dict[ReportType, tuple[Field, ...]] = {
     ReportType.EARLY_WARNING: EARLY_WARNING,
     ReportType.NOTIFICATION: (*NOTIFICATION_IMPACT, NOTIFICATION_UPDATE, NOTIFICATION_OTHER),
@@ -345,6 +397,7 @@ FORMS: dict[ReportType, tuple[Field, ...]] = {
     ReportType.INTERIM: INTERIM,
     ReportType.PROGRESS: PROGRESS,
     ReportType.SUPPLEMENT: SUPPLEMENT,
+    ReportType.UODO: UODO,
 }
 # decyzja autora nr 7 (art. 12c): bez wczesnego ostrzeżenia zgłoszenie podaje też dane z ust. 1
 NOTIFICATION_PUBLIC = (*EW_DATA, *NOTIFICATION_IMPACT, NOTIFICATION_OTHER)
@@ -400,6 +453,15 @@ def _entity_data(db: Session) -> dict:
     }
 
 
+def _dpo_data(db: Session) -> dict:
+    entity = db.get(Entity, 1)
+    return {
+        "name": entity.dpo_name if entity else None,
+        "email": entity.dpo_email if entity else None,
+        "phone": entity.dpo_phone if entity else None,
+    }
+
+
 def _header(db: Session, report: Report) -> dict:
     """Nagłówek wydruku – kto, do kogo, o czym (poza polami z ustawy; założenie projektu).
 
@@ -408,7 +470,14 @@ def _header(db: Session, report: Report) -> dict:
     """
     entity = db.get(Entity, 1)
     header = {
-        "csirt": entity.competent_csirt if entity else None,
+        # adresat: CSIRT albo – dla zgłoszenia naruszenia (art. 33 RODO) – organ nadzorczy
+        "csirt": (
+            "Prezes Urzędu Ochrony Danych Osobowych"
+            if report.report_type is ReportType.UODO
+            else entity.competent_csirt
+            if entity
+            else None
+        ),
         "entity_type": ENTITY_TYPE_NAMES.get(entity.entity_type) if entity else None,
         "sector": entity.sector if entity else None,
         "subsector": entity.subsector if entity else None,
@@ -510,6 +579,8 @@ def refresh(db: Session, report: Report, content: dict) -> dict:
     content["header"] = _header(db, report)
     if "entity" in kinds:
         content["entity"] = _entity_data(db)
+    if "dpo" in kinds:
+        content["dpo"] = _dpo_data(db)
     for field in fields_for(db, report):
         if field.kind == "person":
             content[field.key] = _person(db, (content.get(field.key) or {}).get("user_id"))
@@ -602,6 +673,13 @@ def missing_items(
                 text = f"{field.heading}: wybierz osobę"
             elif not value.get("verified"):
                 text = f"{field.heading}: {value['name']} nie jest zweryfikowany(a)"
+        elif field.kind == "dpo":
+            dpo = value or {}
+            if not dpo.get("name") or not (dpo.get("email") or dpo.get("phone")):
+                text = (
+                    f"{field.heading}: brak imienia i nazwiska albo kontaktu "
+                    "(uzupełnij w „Dane o firmie”)"
+                )
         elif field.kind == "times":
             if not (value or {}).get("occurred_at"):
                 text = f"{field.heading}: brak momentu wystąpienia (uzupełnij w danych incydentu)"
@@ -630,7 +708,11 @@ def save_content(db: Session, report: Report, *, by: User, data: dict[str, str])
     if report.submitted_at is not None:
         raise ValueError(
             "Raport przekazany – treść tylko do odczytu. Nowe informacje przekaż w uzupełnieniu "
-            "(art. 12 ust. 5 UKSC)"
+            + (
+                "– sukcesywnie (art. 33 ust. 4 RODO)"
+                if report.report_type is ReportType.UODO
+                else "(art. 12 ust. 5 UKSC)"
+            )
         )
     if by.role not in (Role.KIEROWNIK, Role.PRACOWNIK):
         raise PermissionError("Raporty przygotowują Kierownik i Pracownik")

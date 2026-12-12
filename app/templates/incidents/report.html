@@ -12,6 +12,11 @@
 {% macro person_text(p) %}{% if p %}{{ p.name }}, tel. {{ p.phone | phone }}, {{ p.email | email }}{% else %}–{% endif %}{% endmacro %}
 {% block content %}
   {% from "_due.html" import due_strip %}
+  {% set uodo = report.report_type.value == "UODO" %}
+  {# art. 12 ust. 8 UKSC mówi o wczesnym ostrzeżeniu i zgłoszeniu – w pozostałych raportach
+     oznaczenie stosujemy odpowiednio (założenie projektu) #}
+  {% set secret_basis = "art. 12 ust. 8 UKSC" if report.report_type.value in ("EARLY_WARNING", "NOTIFICATION") else "art. 12 ust. 8 UKSC stosowany odpowiednio – założenie projektu" %}
+  {% set has_secret = fields | selectattr("secret") | list %}
   <p class="back"><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Wróć do raportów incydentu</a></p>
   <h1>{{ report_name }}</h1>
   <p class="case-line"><strong class="sig">{{ incident.number }}</strong> {{ incident.title }}</p>
@@ -19,13 +24,13 @@
   {{ due_strip("Termin tego raportu", "", own.deadline.due_at, own.status, own.deadline.legal_basis, time_left(own.deadline.due_at), "#przekazanie", "Przejdź do oznaczenia") }}
   {% endif %}
   {% if info == "zapisano" %}<p role="status">Treść zapisana.</p>{% endif %}
-  {% if info == "przekazany" %}<p role="status">Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.</p>{% endif %}
+  {% if info == "przekazany" %}<p role="status">{{ "Zgłoszenie oznaczone jako przekazane Prezesowi UODO." if uodo else "Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili." }}</p>{% endif %}
   {% if info == "utworzono" %}<p role="status">Raport utworzony – uzupełnij treść.</p>{% endif %}
   {% if fields %}<p><a class="btn btn-plain" href="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/druk">Widok do druku / PDF</a></p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 
   {% if report.submitted_at %}
-  <p role="status">Przekazany {{ report.submitted_at | local }} (nr referencyjny {{ report.reference_number }}) – treść tylko do odczytu. Nowe informacje przekazuje się w uzupełnieniu (art. 12 ust. 5 UKSC).</p>
+  <p role="status">Przekazany {{ report.submitted_at | local }} (nr referencyjny {{ report.reference_number }}) – treść tylko do odczytu. {{ "Dalsze informacje przekazuje się sukcesywnie (art. 33 ust. 4 RODO)." if uodo else "Nowe informacje przekazuje się w uzupełnieniu (art. 12 ust. 5 UKSC)." }}</p>
   {% endif %}
 
   {% if not fields %}
@@ -37,12 +42,12 @@
     <ul>{% for gap in missing %}<li><a href="#pole-{{ gap.key }}">{{ gap.text }}</a> <span class="hint">{{ gap.basis }}</span></li>{% endfor %}</ul>
   </div>
   {% elif not report.submitted_at %}
-  <p role="status">Raport kompletny – można go przekazać systemem z art. 46 i oznaczyć jako przekazany.</p>
+  <p role="status">Raport kompletny – można go przekazać {{ "Prezesowi UODO" if uodo else "systemem z art. 46" }} i oznaczyć jako przekazany.</p>
   {% endif %}
 
   <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}" class="report-form"{% if editable %} data-dirty-guard{% if unsaved %} data-dirty="1"{% endif %}{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% if editable %}<p class="hint">Pola bez dopisku „opcjonalnie” są obowiązkowe. Zaznaczenie „tajemnica prawnie chroniona” oznacza treść pola w raporcie (art. 12 ust. 8 UKSC).</p>{% endif %}
+    {% if editable %}<p class="hint">Pola bez dopisku „opcjonalnie” są obowiązkowe.{% if has_secret %} Zaznaczenie „tajemnica prawnie chroniona” oznacza treść pola w raporcie ({{ secret_basis }}).{% endif %}</p>{% endif %}
     {% for field in fields %}
     {% if field.group and (loop.first or field.group != loop.previtem.group) %}
     <h2 class="form-group">{{ field.group }}</h2>
@@ -60,6 +65,15 @@
           <dt>Siedziba i adres</dt><dd>{{ e.address or "–" }}</dd>
         </dl>
         {% if editable %}<p class="hint">Z „Dane o firmie” – <a href="/podmiot">popraw tam</a>.</p>{% endif %}
+
+      {% elif field.kind == "dpo" %}
+        {% set d = content.dpo or {} %}
+        <dl class="facts">
+          <dt>Imię i nazwisko / punkt</dt><dd>{{ d.name or "–" }}</dd>
+          <dt>E-mail</dt><dd>{{ d.email | email if d.email else "–" }}</dd>
+          <dt>Telefon</dt><dd>{{ d.phone | phone if d.phone else "–" }}</dd>
+        </dl>
+        {% if editable %}<p class="hint">Z „Dane o firmie” (Inspektor ochrony danych) – <a href="/podmiot#iod">popraw tam</a>.</p>{% endif %}
 
       {% elif field.kind == "person" %}
         {% if editable %}
@@ -97,7 +111,7 @@
         {{ secret_box(field) }}
         {% elif content.changes_note %}
         <p class="text">{{ content.changes_note }}</p>
-        {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</p>{% endif %}
+        {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona ({{ secret_basis }})</p>{% endif %}
         {% endif %}
 
       {% elif field.kind == "request" %}
@@ -134,7 +148,7 @@
           {{ secret_box(field) }}
         {% else %}
           <p class="text">{{ content[field.key] or "–" }}</p>
-          {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona (art. 12 ust. 8 UKSC)</p>{% endif %}
+          {% if (content.secret or {}).get(field.key) %}<p class="secret-mark">Oznaczone jako tajemnica prawnie chroniona ({{ secret_basis }})</p>{% endif %}
         {% endif %}
       {% endif %}
     </section>
@@ -146,7 +160,11 @@
   {% if not report.submitted_at and not report.not_applicable %}
   <section class="submit-box" id="przekazanie">
     <h2>Oznacz jako przekazany</h2>
+    {% if uodo %}
+    <p class="hint">Zgłoszenie przekazuje się Prezesowi UODO (art. 33 ust. 1 RODO) – poza aplikacją; system teleinformatyczny z art. 46 ust. 1 UKSC ma to umożliwiać (pkt 7 – funkcja uruchamiana w ciągu roku od wejścia w życie nowelizacji, art. 36 ustawy z 23.01.2026). Tu zapisujesz moment przekazania i numer nadany zgłoszeniu – najpierw zapisz treść. Po 72 godzinach od stwierdzenia naruszenia uzupełnij pole „Przyczyny opóźnienia”.</p>
+    {% else %}
     <p class="hint">Raport przekazuje się systemem z art. 46 ust. 1 UKSC (art. 11 ust. 2). Tu zapisujesz datę i numer referencyjny z tamtego systemu – najpierw zapisz treść.</p>
+    {% endif %}
     {% if report.report_type.value == "FINAL" and incident.status.value != "ZAMKNIETY" %}
     <p class="hint">Przekazuje się po zakończeniu obsługi (zamknięciu incydentu); gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b UKSC).</p>
     <p><a href="/incydenty/{{ incident.id }}?zakladka=raporty">Przejdź do raportów incydentu – sprawozdanie z postępu</a> · <a href="/incydenty/{{ incident.id }}#zmien-status">zamknij incydent</a></p>
@@ -163,7 +181,7 @@
         <dt>Nr referencyjny</dt><dd>{{ s.reference_number }}</dd>
         {% if own.deadline %}<dt>Wynik</dt><dd class="{{ 'dl-przekroczony' if late else 'dl-przekazany' }}"><strong>{{ "po terminie" if late else "w terminie" }}</strong> (termin {{ own.deadline.due_at | local }})</dd>{% endif %}
       </dl>
-      <p>Po zapisie treść raportu będzie tylko do odczytu, a kolejne terminy policzą się od tej chwili. Nowe informacje przekażesz już tylko w uzupełnieniu.</p>
+      <p>{% if uodo %}Po zapisie treść zgłoszenia będzie tylko do odczytu; dalsze informacje przekazuje się sukcesywnie (art. 33 ust. 4 RODO).{% else %}Po zapisie treść raportu będzie tylko do odczytu, a kolejne terminy policzą się od tej chwili. Nowe informacje przekażesz już tylko w uzupełnieniu.{% endif %}</p>
       <form method="post" action="/incydenty/{{ incident.id }}/raporty/{{ report.id }}/przekazany">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="submitted_at" value="{{ s.submitted_at }}">
