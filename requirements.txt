@@ -10,7 +10,6 @@ anyio==4.16.0
     # via
     #   fastapi
     #   starlette
-    #   watchfiles
 argon2-cffi==25.1.0
     # via ksc-incident-register (pyproject.toml)
 argon2-cffi-bindings==26.2.0
@@ -24,8 +23,6 @@ fastapi==0.165.1
 greenlet==3.5.6 ; platform_machine == 'AMD64' or platform_machine == 'WIN32' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'ppc64le' or platform_machine == 'win32' or platform_machine == 'x86_64'
     # via sqlalchemy
 h11==0.16.0
-    # via uvicorn
-httptools==0.9.0
     # via uvicorn
 idna==3.20
     # via anyio
@@ -54,13 +51,9 @@ pydantic-core==2.50.5
 pydantic-settings==2.16.4
     # via ksc-incident-register (pyproject.toml)
 python-dotenv==1.2.4
-    # via
-    #   pydantic-settings
-    #   uvicorn
+    # via pydantic-settings
 python-multipart==0.0.34
     # via ksc-incident-register (pyproject.toml)
-pyyaml==6.0.4
-    # via uvicorn
 sqlalchemy==2.0.58
     # via
     #   ksc-incident-register (pyproject.toml)
@@ -91,9 +84,3 @@ tzdata==2026.6
     #   psycopg
 uvicorn==0.55.0
     # via ksc-incident-register (pyproject.toml)
-uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
-    # via uvicorn
-watchfiles==1.3.0
-    # via uvicorn
-websockets==17.4
-    # via uvicorn

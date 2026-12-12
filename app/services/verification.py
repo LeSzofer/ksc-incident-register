@@ -79,13 +79,9 @@ def change_pin(db: Session, user: User, current_pin: str, new_pin: str) -> None:
     db.flush()
 
 
-def verify_user(db: Session, manager: User, user: User, pin: str, *, now: datetime) -> None:
-    """Kierownik potwierdza PIN-em dane kontaktowe użytkownika (także swoje)."""
-    verify_users(db, manager, [user], pin, now=now)
-
-
 def verify_users(db: Session, manager: User, users: list[User], pin: str, *, now: datetime) -> None:
-    """Kilka osób jednym PIN-em: najpierw sprawdzenie wszystkich, potem PIN raz –
+    """Kierownik potwierdza PIN-em dane kontaktowe osób (także swoje) – jedną albo kilka naraz:
+    najpierw sprawdzenie wszystkich, potem PIN raz –
     potwierdza wszystkich albo nikogo."""
     if not users:
         raise ValueError("Zaznacz osoby, których dane potwierdzasz")

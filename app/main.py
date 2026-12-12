@@ -54,10 +54,10 @@ ERROR_PAGES = {
 
 
 def _go_to(request: Request, url: str) -> Response:
-    """Przeglądarka – przekierowanie; fetch/HTMX – 401 z adresem w nagłówku HX-Redirect."""
+    """Przeglądarka – przekierowanie; zapytanie z JavaScriptu (fetch) – sam kod 401."""
     if "text/html" in request.headers.get("accept", ""):
         return RedirectResponse(url, status_code=303)
-    return Response(status_code=401, headers={"HX-Redirect": url})
+    return Response(status_code=401)
 
 
 def create_app() -> FastAPI:

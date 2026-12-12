@@ -149,8 +149,10 @@ def new_submit(
     return RedirectResponse(f"/incydenty/{incident.id}?info=nowy", status.HTTP_303_SEE_OTHER)
 
 
-def _incident(db: Session, incident_id: int) -> Incident:
-    incident = db.get(Incident, incident_id)
+def _incident(db: Session, incident_id: int, *, lock: bool = False) -> Incident:
+    """Incydent albo 404. `lock` – przy zmianie stanu: blokada wiersza do końca transakcji
+    (SELECT … FOR UPDATE), żeby dwie równoczesne zmiany statusu nie przeszły obie."""
+    incident = db.get(Incident, incident_id, with_for_update=lock, populate_existing=lock)
     if incident is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nie ma takiego incydentu")
     return incident
@@ -271,7 +273,7 @@ def status_submit(
     csirt_notice: Annotated[str, Form()] = "",
     confirm: Annotated[str, Form()] = "",
 ):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)
     form = {"target": target, "comment": comment, "lessons_learned": lessons_learned}
     form |= {"rejection_reason": rejection_reason, "csirt_notice": csirt_notice}
     try:
@@ -346,7 +348,7 @@ def classify_submit(
     geographic_scope: Annotated[str, Form()] = "",
     sector_factors: Annotated[str, Form()] = "",
 ):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)
     form = {"is_serious": is_serious, "justification": justification}
     form |= {"affected_users": affected_users, "impact_duration_minutes": impact_duration_minutes}
     form |= {"geographic_scope": geographic_scope, "sector_factors": sector_factors}
@@ -501,7 +503,7 @@ def edit_submit(
     owner_id: Annotated[str, Form()] = "",
     reason: Annotated[str, Form()] = "",
 ):
-    incident = _editable(_incident(db, incident_id))
+    incident = _editable(_incident(db, incident_id, lock=True))
     form = {"title": title, "description": description, "detected_at": detected_at}
     form |= {"occurred_at": occurred_at, "reason": reason}
     try:
@@ -544,7 +546,7 @@ def edit_submit(
 def take_over_submit(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
     """„Przejmij opiekę” jednym kliknięciem – ta sama ścieżka co edycja, więc te same
     zasady: Kierownik albo obecny opiekun (decyzja autora nr 17), incydent w toku."""
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)
     try:
         update_incident(
             db,

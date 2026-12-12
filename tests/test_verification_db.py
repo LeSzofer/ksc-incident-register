@@ -9,7 +9,7 @@ from app.services.verification import (
     check_pin,
     check_pin_policy,
     set_pin,
-    verify_user,
+    verify_users,
 )
 from tests.web import NOW, make_user
 
@@ -84,9 +84,9 @@ def test_zmiana_pinu(db):
 def test_weryfikacja_pracownika_i_siebie(db):
     manager = _manager(db)
     employee = make_user(db)
-    verify_user(db, manager, employee, PIN, now=NOW)
+    verify_users(db, manager, [employee], PIN, now=NOW)
     assert employee.verified_at == NOW and employee.verified_by_id == manager.id
-    verify_user(db, manager, manager, PIN, now=NOW)
+    verify_users(db, manager, [manager], PIN, now=NOW)
     assert manager.is_verified
 
 
@@ -94,7 +94,7 @@ def test_weryfikacja_wymaga_dobrego_pinu(db):
     manager = _manager(db)
     employee = make_user(db)
     with pytest.raises(PinError):
-        verify_user(db, manager, employee, "111222", now=NOW)
+        verify_users(db, manager, [employee], "111222", now=NOW)
     assert not employee.is_verified
     assert manager.pin_failed_attempts == 1
 
@@ -102,15 +102,15 @@ def test_weryfikacja_wymaga_dobrego_pinu(db):
 def test_administratora_i_nieaktywnych_sie_nie_weryfikuje(db):
     manager = _manager(db)
     with pytest.raises(ValueError, match="tylko Kierowników i Pracowników"):
-        verify_user(db, manager, make_user(db, "admin", Role.ADMIN), PIN, now=NOW)
+        verify_users(db, manager, [make_user(db, "admin", Role.ADMIN)], PIN, now=NOW)
     inactive = make_user(db, is_active=False)
     with pytest.raises(ValueError, match="nieaktywne"):
-        verify_user(db, manager, inactive, PIN, now=NOW)
+        verify_users(db, manager, [inactive], PIN, now=NOW)
 
 
 def test_zmiana_danych_po_weryfikacji_ja_kasuje(db):
     manager = _manager(db)
     employee = make_user(db)
-    verify_user(db, manager, employee, PIN, now=NOW)
+    verify_users(db, manager, [employee], PIN, now=NOW)
     employee.phone = "+48 22 000 00 99"
     assert not employee.is_verified

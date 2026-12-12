@@ -244,3 +244,26 @@ def test_blad_zapisu_zostawia_dane(web, db, clock, setup):
     data = {"csrf_token": csrf_of(web.get(url)), "duration": "3 h", "reporter": "999999"}
     response = web.post(url, data=data)
     assert response.status_code == 400 and 'value="3 h"' in response.text
+
+
+def test_zmiana_statusu_blokuje_wiersz_incydentu(web, db, db_engine, clock, setup):
+    """Audyt 12.12: zmiana statusu pobiera incydent z blokadą (FOR UPDATE) – dwie równoczesne
+    zmiany (np. zamknięcie i cofnięcie) nie przejdą obie z tego samego statusu."""
+    sql: list[str] = []
+
+    def collect(_conn, _cursor, statement, *_args):
+        sql.append(statement)
+
+    login(web)
+    clock.now = SUBMIT_AT
+    incident = setup["incident"]
+    token = csrf_of(web.get(f"/incydenty/{incident.id}"))
+    event.listen(db_engine, "before_cursor_execute", collect)
+    try:
+        web.post(
+            f"/incydenty/{incident.id}/status",
+            data={"csrf_token": token, "target": "OBSLUGA"},
+        )
+    finally:
+        event.remove(db_engine, "before_cursor_execute", collect)
+    assert any("FROM incident" in s and "FOR UPDATE" in s for s in sql)
