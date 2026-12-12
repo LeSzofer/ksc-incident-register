@@ -50,8 +50,15 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - widok do druku / PDF z danymi identyfikacyjnymi podmiotu; szkic wyraźnie oznaczony.
 - Potwierdzenie z podsumowaniem przed krokami nieodwracalnymi (przekazanie raportu, zamknięcie, odrzucenie); ostrzeżenie o niezapisanych zmianach i zapis szkicu raportu przed wygaśnięciem sesji.
 - Weryfikacja kilku osób jednym PIN-em.
+- Moduł 7:
+  - informowanie użytkowników usług o incydencie poważnym (art. 11 ust. 2b): ocena niekorzystnego wpływu, moment i sposób poinformowania albo uzasadnienie; do czasu uzupełnienia przypomnienie na stronie incydentu,
+  - notatki do incydentu (wysłane do CSIRT, zbieranie informacji, wewnętrzna / przekazanie sprawy) – bez edycji i usuwania,
+  - dziennik zmian dla całej aplikacji: Kierownik – obsługa incydentów i dane o firmie, Administrator – konta, logowania i dane o firmie; filtr rodzaju, strony po 50 wpisów,
+  - lista „Incydenty według terminu” pełni rolę pulpitu terminów (FR-09).
 
 ### Changed
+- Zmiana statusu, klasyfikacja, edycja i przejęcie opieki blokują wiersz incydentu – równoczesne zmiany nie przechodzą obie.
+- Serwer `uvicorn` bez dodatków „standard” (mniej zależności).
 - Sesja: okno „Czy nadal pracujesz?” po 1 h bezczynności zamiast 30 min (decyzja autora).
 - Wydruk do PDF z przeglądarki zamiast generowania PDF na serwerze (decyzja autora).
 - Sprawozdanie końcowe przekazuje się po zamknięciu incydentu; gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b).

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Dziennik zmian – System rejestrowania incydentów{% endblock %}
+{% block content %}
+  <h1>Dziennik zmian</h1>
+  <p class="hint">Kto, kiedy i co zmienił (art. 10 ust. 4 i 6 UKSC). Wpisów nie da się zmienić ani usunąć.</p>
+  <form class="filters" method="get" action="/dziennik" data-autosubmit>
+    <label>Rodzaj
+      <select name="rodzaj">
+        <option value="">wszystkie</option>
+        {% for value, label in kinds %}<option value="{{ value }}" {{ "selected" if rodzaj == value }}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn-plain">Pokaż</button>
+  </form>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th><th>Zmiany</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="nowrap">{{ row.at | local }}</td>
+          <td>{{ row.who }}</td>
+          <td>{{ row.what }}{% if row.incident_id %}<br><a href="/incydenty/{{ row.incident_id }}?zakladka=historia">incydent</a>{% endif %}</td>
+          <td>
+            {% if row.changes %}<ul class="changes">{% for item in row.changes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+            {% if row.comment %}<p class="hint">{{ row.comment }}</p>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Brak wpisów.</p>
+  {% endif %}
+  <nav class="pager" aria-label="Strony dziennika">
+    {% if page > 1 %}<a href="/dziennik?rodzaj={{ rodzaj }}&amp;strona={{ page - 1 }}">Nowsze</a>{% endif %}
+    {% if more %}<a href="/dziennik?rodzaj={{ rodzaj }}&amp;strona={{ page + 1 }}">Starsze</a>{% endif %}
+  </nav>
+{% endblock %}

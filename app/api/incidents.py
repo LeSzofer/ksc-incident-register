@@ -22,13 +22,14 @@ from app.models import (
     ClassificationAssessment,
     Entity,
     Incident,
+    IncidentNote,
     Report,
     Role,
     User,
     UserSession,
 )
 from app.services.deadlines import local_to_utc
-from app.services.display import history_rows
+from app.services.display import history_rows, people_names, person_ids
 from app.services.incident_workflow import IncidentStatus, TransitionRequest, allowed_transitions
 from app.services.incidents import (
     EDITABLE_STATUSES,
@@ -39,6 +40,7 @@ from app.services.incidents import (
     register_incident,
     update_incident,
 )
+from app.services.notes import NOTE_KINDS, add_note, record_users_notice
 from app.services.register import (
     REPORT_NAMES,
     next_deadline,
@@ -78,6 +80,7 @@ TABS = {
     "podstawowe": "Podstawowe",
     "analiza": "Analiza",
     "raporty": "Raporty",
+    "notatki": "Notatki",
     "historia": "Historia",
 }
 FUTURE_TOLERANCE = timedelta(minutes=1)  # różnica zegarów przeglądarki i serwera
@@ -181,6 +184,7 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now": now,
+        "note_kinds": NOTE_KINDS,
         # przypomnienie, gdzie szukać progów – wg sektora z „Danych o firmie” (bez ściągi)
         "thresholds": thresholds_pointer(entity.sector if entity else None),
         "now_input": _now_input(now),
@@ -194,8 +198,18 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
             .order_by(ClassificationAssessment.id.desc())
         ).first(),
     } | extra
+    if tab == "notatki":
+        context["notes"] = db.execute(
+            select(IncidentNote, User)
+            .join(User, IncidentNote.author_id == User.id)
+            .where(IncidentNote.incident_id == incident.id)
+            .order_by(IncidentNote.id.desc())
+        ).all()
     if tab == "historia":
         report_ids = [r.id for r in reports]
+        note_ids = db.scalars(
+            select(IncidentNote.id).where(IncidentNote.incident_id == incident.id)
+        )
         log = db.execute(
             select(AuditLog, User)
             .outerjoin(User, AuditLog.user_id == User.id)
@@ -203,17 +217,15 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
                 or_(
                     and_(AuditLog.table_name == "incident", AuditLog.record_id == incident.id),
                     and_(AuditLog.table_name == "report", AuditLog.record_id.in_(report_ids)),
+                    and_(
+                        AuditLog.table_name == "incident_note",
+                        AuditLog.record_id.in_(list(note_ids)),
+                    ),
                 )
             )
             .order_by(AuditLog.id.desc())
         ).all()
-        owner_ids = {
-            v for entry, _ in log for v in entry.changes.get("owner_id", []) if isinstance(v, int)
-        }
-        people = {
-            u.id: f"{u.first_name} {u.last_name}"
-            for u in db.scalars(select(User).where(User.id.in_(owner_ids)))
-        }
+        people = people_names(db, person_ids(log))
         names = {r.id: REPORT_NAMES[r.report_type] for r in reports}
         context["history"] = history_rows(log, names, people)
         # kto zmienił status / zarejestrował – z dziennika zmian (przejście nie ma pola osoby)
@@ -574,6 +586,80 @@ def take_over_submit(request: Request, db: Db, session: Sess, now: Now, incident
         )
     db.commit()
     return _back(incident, "podstawowe", "opieka")
+
+
+# --- notatki (FR-18) i informowanie użytkowników usług (art. 11 ust. 2b UKSC) --------------------
+
+
+@router.post("/{incident_id}/notatki", dependencies=[Depends(check_csrf)])
+def note_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    kind: Annotated[str, Form()] = "",
+    text: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id)
+    try:
+        add_note(db, incident, kind=kind, text=text, by=session.user, at=now)
+    except ValueError as error:
+        db.rollback()
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            _incident(db, incident_id),
+            "notatki",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            note_form={"kind": kind, "text": text},
+        )
+    db.commit()
+    return _back(incident, "notatki", "notatka")
+
+
+@router.post("/{incident_id}/uzytkownicy", dependencies=[Depends(check_csrf)])
+def users_notice_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    adverse: Annotated[str, Form()] = "",
+    informed_at: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id, lock=True)
+    form = {"adverse": adverse, "informed_at": informed_at, "note": note}
+    try:
+        if adverse not in ("tak", "nie"):
+            raise ValueError("Wybierz, czy incydent ma niekorzystny wpływ na świadczenie usług")
+        record_users_notice(
+            db,
+            incident,
+            adverse=adverse == "tak",
+            note=note,
+            informed_at=_local_input(informed_at, "Moment poinformowania"),
+            now=now,
+        )
+    except ValueError as error:
+        db.rollback()
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            _incident(db, incident_id),
+            "podstawowe",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            users_form=form,
+        )
+    db.commit()
+    return _back(incident, "podstawowe", "uzytkownicy")
 
 
 # --- treść raportu (moduł 6b – pola wg ustawy) --------------------------------------------------

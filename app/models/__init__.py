@@ -24,7 +24,12 @@ class Base(DeclarativeBase):
 from app.models import guards  # noqa: E402, F401 – reguły przed zapisem (rejestracja)
 from app.models.audit import AuditLog  # noqa: E402
 from app.models.entity import Entity  # noqa: E402
-from app.models.incident import Incident, IncidentCounter, StatusTransition  # noqa: E402
+from app.models.incident import (  # noqa: E402
+    Incident,
+    IncidentCounter,
+    IncidentNote,
+    StatusTransition,
+)
 from app.models.report import ClassificationAssessment, Report  # noqa: E402
 from app.models.session import UserSession  # noqa: E402
 from app.models.user import Role, User  # noqa: E402
@@ -36,6 +41,7 @@ __all__ = [
     "Entity",
     "Incident",
     "IncidentCounter",
+    "IncidentNote",
     "Report",
     "Role",
     "StatusTransition",

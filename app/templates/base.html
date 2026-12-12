@@ -35,6 +35,7 @@
         {% if user.role.value == "ADMIN" %}
           {{ item("/admin/uzytkownicy", "Konta użytkowników") }}
           {{ item("/admin/podmiot", "Dane podmiotu") }}
+          {{ item("/dziennik", "Dziennik zmian") }}
         {% else %}
           {{ item("/", "Incydenty i terminy") }}
           {{ item("/podmiot", "Dane o firmie") }}
@@ -45,6 +46,7 @@
             <li><hr></li>
             {{ item("/kierownik/uzytkownicy", "Weryfikacja użytkowników") }}
             {{ item("/kierownik/pin", "Zmień PIN") }}
+            {{ item("/dziennik", "Dziennik zmian") }}
           {% endif %}
         {% endif %}
         <li><hr></li>
