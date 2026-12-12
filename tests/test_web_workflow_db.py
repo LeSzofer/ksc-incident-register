@@ -247,3 +247,16 @@ def test_braki_raportu_z_odnosnikami(web_user, db, incident):
     assert 'href="#przekazanie">Przejdź do oznaczenia' in page  # F16
     assert 'aria-describedby="basis-duration"' in page  # F24
     assert 'class="menu-logout"' in page  # F11: „Wyloguj” w menu na telefonie
+
+
+def test_gdzie_szukac_progow_wg_sektora(web_user, db, incident):
+    _status(web_user, incident, "ANALIZA")
+    tab = web_user.get(f"/incydenty/{incident.id}?zakladka=analiza").text
+    assert "Uzupełnij sektor" in tab  # profil bez sektora
+    entity = db.get(Entity, 1)
+    entity.annex, entity.sector, entity.subsector = 1, "Energia", "Energia elektryczna"
+    db.flush()
+    tab = web_user.get(f"/incydenty/{incident.id}?zakladka=analiza").text
+    assert "Dz. U. poz. 2180" in tab and "art. 32 pkt 1" in tab
+    assert "smart metering" not in tab  # bez ściągi z wartościami (decyzja autora 12.12)
+    assert 'name="justification"' in tab  # ocena nadal ręczna

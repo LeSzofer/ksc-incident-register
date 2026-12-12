@@ -155,6 +155,19 @@
 
   {% elif tab == "analiza" %}
   <h2>Klasyfikacja (art. 11 ust. 4 UKSC) {{ info_icon("classification") }}</h2>
+  {% set t = thresholds %}
+  {# tylko gdzie szukać progów – wartości zna zespół (decyzja autora 12.12) #}
+  <div class="thresholds-note" role="note">
+    <p><strong>Progi uznania incydentu za poważny</strong> określa rozporządzenie Rady Ministrów (art. 11 ust. 4 UKSC).
+    {% if t.kind == "covered" %}
+    Dla Twojego sektora: rozporządzenie Rady Ministrów z dnia 31 października 2018 r. w sprawie progów uznania incydentu za poważny (Dz. U. poz. 2180), załącznik – obowiązuje do wydania nowego rozporządzenia, nie dłużej niż 12 miesięcy od wejścia w życie nowelizacji z 2026 r. (art. 32 pkt 1 ustawy z dnia 23 stycznia 2026 r., Dz. U. poz. 252).
+    {% elif t.kind == "none" %}
+    Rozporządzenie z 2018 r. (Dz. U. poz. 2180) nie obejmuje Twojego sektora, a nowe rozporządzenie nie zostało jeszcze wydane – oceniasz według kryteriów z art. 11 ust. 4 UKSC (pola poniżej).
+    {% else %}
+    Uzupełnij sektor w „Dane o firmie”, a wskażemy akt właściwy dla Twojego sektora.
+    {% endif %}</p>
+    {% if t.eu_note %}<p>Dla części podmiotów tego sektora progi określiła Komisja Europejska w akcie wykonawczym wydanym na podstawie art. 23 ust. 11 dyrektywy 2022/2555 – wtedy stosuje się te progi (art. 11 ust. 4 UKSC).</p>{% endif %}
+  </div>
   {% if assessment %}
   <dl class="facts">
     <dt>Incydent poważny</dt><dd>{{ "tak" if assessment.is_serious else "nie" }}</dd>

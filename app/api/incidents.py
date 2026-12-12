@@ -63,6 +63,7 @@ from app.services.report_content import (
     suggestions,
 )
 from app.services.report_rules import CSIRT_NOTICES
+from app.services.thresholds import thresholds_pointer
 
 router = APIRouter(
     prefix="/incydenty",
@@ -178,6 +179,8 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "targets": sorted(allowed_transitions(incident.status), key=list(IncidentStatus).index),
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now": now,
+        # przypomnienie, gdzie szukać progów – wg sektora z „Danych o firmie” (bez ściągi)
+        "thresholds": thresholds_pointer(entity.sector if entity else None),
         "now_input": _now_input(now),
         "forms": {t.value for t in FORMS},
         "missing_of": lambda r: missing_fields(r, current_content(db, r), fields_for(db, r)),
