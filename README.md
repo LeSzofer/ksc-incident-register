@@ -2,7 +2,7 @@
 
 System rejestracji i obsługi incydentów zgodny z ustawą o krajowym systemie cyberbezpieczeństwa (UKSC) po nowelizacji wdrażającej dyrektywę NIS2. Aplikacja prowadzi rejestr incydentów, pilnuje ustawowych terminów zgłoszeń (24 h / 72 h / sprawozdanie końcowe), śledzi statusy obsługi i generuje raporty z gotowych szablonów.
 
-> **Status:** projekt w trakcie realizacji. Funkcje opisane poniżej są planowane – postęp prac widać w [CHANGELOG.md](CHANGELOG.md) i w [planie projektu](docs/PLAN.md).
+> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja i raporty do CSIRT; w przygotowaniu: informowanie użytkowników usług i podgląd dziennika zmian dla całej aplikacji. Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
 
 Projekt zaliczeniowy z przedmiotu *Standardy cyberbezpieczeństwa* (forma A – aplikacja).
 Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport końcowy). System zgłaszania incydentów z terminami, statusami i szablonami raportów”.
@@ -18,9 +18,9 @@ Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport koń
 **Jak.** Aplikacja:
 
 - prowadzi rejestr incydentów z pełną historią zmian,
-- prowadzi klasyfikację incydentu na podstawie kryteriów z art. 11 ust. 4,
+- prowadzi klasyfikację incydentu na podstawie kryteriów z art. 11 ust. 4 (ocenę wpisuje zespół; aplikacja wskazuje akt z progami dla sektora podmiotu),
 - automatycznie wylicza terminy wczesnego ostrzeżenia, zgłoszenia i sprawozdania końcowego oraz ostrzega o zbliżających się i przekroczonych terminach,
-- udostępnia szablony raportów z polami wymaganymi przez art. 12 i art. 12a, sprawdza ich kompletność i eksportuje je do PDF.
+- udostępnia formularze raportów z polami wymaganymi przez art. 12 i art. 12a (brzmienie przepisów słowo w słowo), sprawdza ich kompletność, zapisuje moment przekazania i numer referencyjny z systemu z art. 46 oraz drukuje raport do PDF z przeglądarki.
 
 ## Podstawa prawna (skrót)
 
@@ -28,14 +28,14 @@ Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport koń
 |---|---|
 | Definicje: incydent, incydent poważny, obsługa incydentu | art. 2 pkt 5, 7, 10 UKSC |
 | Rejestr i dostęp CSIRT do informacji o incydentach | art. 11 ust. 1 pkt 2 UKSC |
-| Klasyfikacja incydentu jako poważnego | art. 11 ust. 1 pkt 3, art. 11 ust. 4 UKSC |
+| Klasyfikacja incydentu jako poważnego | art. 11 ust. 1 pkt 3, art. 11 ust. 4 UKSC; progi – rozporządzenie RM z 31.10.2018 (Dz.U. poz. 2180), przejściowo (art. 32 pkt 1 ustawy z 23.01.2026, Dz.U. poz. 252) |
 | Wczesne ostrzeżenie – 24 h od wykrycia | art. 11 ust. 1 pkt 4, art. 12 ust. 1–2 UKSC |
 | Zgłoszenie incydentu poważnego – 72 h od wykrycia | art. 11 ust. 1 pkt 4a, art. 12 ust. 3–5 UKSC |
 | Sprawozdanie okresowe (na wniosek CSIRT) | art. 11 ust. 1 pkt 4b UKSC |
 | Sprawozdanie końcowe – miesiąc od zgłoszenia | art. 11 ust. 1 pkt 4c, art. 12a UKSC |
 | Sprawozdanie z postępu, gdy obsługa trwa dłużej | art. 12b UKSC |
 | Oznaczanie tajemnic prawnie chronionych | art. 12 ust. 8 UKSC |
-| Informowanie użytkowników usług | art. 11 ust. 2b UKSC |
+| Informowanie użytkowników usług (w przygotowaniu) | art. 11 ust. 2b UKSC |
 | Zarządzanie incydentami w SZBI | PN-EN ISO/IEC 27001:2023, zał. A, pkt 5.24–5.28, 6.8 |
 
 Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 2026 r. poz. 20 z późn. zm.). Szczegóły w [docs/PLAN.md](docs/PLAN.md).
@@ -44,7 +44,7 @@ Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 20
 
 - Python 3.12, FastAPI
 - PostgreSQL 16, SQLAlchemy 2, Alembic
-- Jinja2 + HTMX (interfejs webowy), WeasyPrint (eksport PDF)
+- Jinja2 (strony renderowane na serwerze) + własny JavaScript bez zewnętrznych bibliotek (CSP `default-src 'self'`); wydruk do PDF z przeglądarki
 - pytest, ruff, pip-audit, GitHub Actions
 - Docker Compose
 
@@ -100,7 +100,7 @@ docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" ksc_test'
 
 ## Dane testowe
 
-Repozytorium zawiera wyłącznie **fikcyjne** dane testowe (katalog `testdata/`). Aplikacja nie przetwarza rzeczywistych danych osobowych.
+Repozytorium zawiera wyłącznie **fikcyjne** dane – w testach (`tests/`) i w danych demonstracyjnych (`python -m app.demo`). Aplikacja nie przetwarza rzeczywistych danych osobowych.
 
 ## Struktura repozytorium
 
@@ -109,12 +109,11 @@ Repozytorium zawiera wyłącznie **fikcyjne** dane testowe (katalog `testdata/`)
 ├── app/          # kod aplikacji (FastAPI)
 │   ├── api/      #   endpointy HTTP
 │   ├── models/   #   modele ORM (SQLAlchemy)
-│   ├── services/ #   logika domenowa (silnik terminów, raporty, PDF)
-│   ├── templates/#   widoki Jinja2 + HTMX
-│   └── static/
+│   ├── services/ #   logika domenowa (silnik terminów, statusy, raporty)
+│   ├── templates/#   widoki Jinja2
+│   └── static/   #   CSS i JavaScript
 ├── alembic/      # migracje bazy danych
 ├── tests/        # testy automatyczne
-├── testdata/     # fikcyjne dane testowe
 ├── docs/         # dokumentacja i plan projektu
 └── docker-compose.yml
 ```

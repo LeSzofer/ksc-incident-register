@@ -85,7 +85,7 @@ def verify_user(db: Session, manager: User, user: User, pin: str, *, now: dateti
 
 
 def verify_users(db: Session, manager: User, users: list[User], pin: str, *, now: datetime) -> None:
-    """Kilka osób jednym PIN-em (ocena F26): najpierw sprawdzenie wszystkich, potem PIN raz –
+    """Kilka osób jednym PIN-em: najpierw sprawdzenie wszystkich, potem PIN raz –
     potwierdza wszystkich albo nikogo."""
     if not users:
         raise ValueError("Zaznacz osoby, których dane potwierdzasz")

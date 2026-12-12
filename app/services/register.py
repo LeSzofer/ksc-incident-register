@@ -2,7 +2,7 @@
 
 Decyzje autora (KSC-notatki/DECYZJE-MODUL5.md, 6–8): kolumny numer, tytuł, status, wykryto,
 opiekun, najbliższy termin; wszyscy (Kierownik, Pracownik) widzą cały rejestr; filtry: stan,
-szukaj po numerze i tytule, tylko moje.
+szukaj po numerze i tytule, filtr opiekuna.
 
 Najbliższy termin = najwcześniejszy termin raportu, który nie został przekazany i nie jest
 „nie dotyczy”. Terminy liczy silnik z modułu 1 – w bazie są tylko fakty (wykrycie, przekazanie,
@@ -63,7 +63,7 @@ def state_of(status: IncidentStatus) -> State:
 # Zakładki listy (przegląd I19): stany plus „zamknięte – raport czeka” – zamknięte, a raport nadal
 # do przekazania. Pusta wartość = wszystkie.
 OWED = "zalegle"
-TABS = {  # decyzja autora nr 23: nazwa jak plakietka, po „Zamknięte” (F1)
+TABS = {  # decyzja autora nr 23: nazwa jak plakietka, po „Zamknięte”
     "": "Wszystkie",
     State.W_TOKU.value: "W toku",
     State.ZAMKNIETE.value: "Zamknięte",
@@ -280,7 +280,7 @@ def list_incidents(
         )
     if owner_id is not None:
         query = query.where(Incident.owner_id == owner_id)
-    if unowned:  # F12: incydenty, za które nikt nie odpowiada
+    if unowned:  # incydenty, za które nikt nie odpowiada
         query = query.where(Incident.owner_id.is_(None))
     rows = db.execute(query.order_by(Incident.detected_at.desc(), Incident.id.desc())).all()
 

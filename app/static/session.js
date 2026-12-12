@@ -10,7 +10,7 @@
   const confirmMs = Number(body.dataset.sessionConfirm) * 1000;
   const dialog = document.getElementById("session-dialog");
   const countdown = document.getElementById("session-countdown");
-  if (!dialog || !countdown) return; // widok do druku nie ma okna sesji (F29)
+  if (!dialog || !countdown) return; // widok do druku nie ma okna sesji
   const pingEveryMs = 5 * 60 * 1000;
   let warnTimer, tickTimer, deadline;
   let lastPing = Date.now(); // wejście na stronę samo odświeżyło sesję
@@ -36,7 +36,7 @@
     if (left <= 0) expired();
   }
 
-  // F6: okno ostrzeżenia = sesja jeszcze ważna; niezapisaną treść raportu zapisujemy jak
+  // okno ostrzeżenia = sesja jeszcze ważna; niezapisaną treść raportu zapisujemy jak
   // „Zapisz treść”, więc wylogowanie po odliczaniu niczego nie gubi
   async function autosave() {
     const form = document.querySelector("form[data-dirty-guard]");

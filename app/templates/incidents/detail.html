@@ -37,7 +37,7 @@
   </nav>
 
   {% macro report_link(item, label) %}<a href="/incydenty/{{ incident.id }}/raporty/{{ item.report.id }}">{{ label }}</a>{% endmacro %}
-  {# końcowe i z postępu, dopóki obsługa trwa – jedna pozycja „albo” jak na zakładce Raporty (F39) #}
+  {# końcowe i z postępu, dopóki obsługa trwa – jedna pozycja „albo” jak na zakładce Raporty #}
   {% macro pending_list() %}
   <ul>
     {% for card in groups.pending %}
@@ -102,7 +102,7 @@
     <p class="hint">Coś się nie zgadza? Popraw dane w formularzu poniżej i wyślij ponownie.</p>
   </div>
   {% endif %}
-  {# kolejność: naprzód (otwarte) → wstecz i odrzucenie zwinięte, pole powodu dopiero po wyborze (F4) #}
+  {# kolejność: naprzód (otwarte) → wstecz i odrzucenie zwinięte, pole powodu dopiero po wyborze #}
   {% macro status_form(target, f) %}
     {% set backward = target.value == "ANALIZA" and incident.status.value != "ZAREJESTROWANY" %}
     <form method="post" action="/incydenty/{{ incident.id }}/status{{ '#potwierdz' if target.value in ('ZAMKNIETY', 'ODRZUCONY') }}" class="status-form">
@@ -234,7 +234,7 @@
     {% set final_open = r.report.report_type.value == "FINAL" and state.value == "w-toku" %}
     <li class="report-card">
       <div class="report-card-head">
-        {# przy „albo” nagłówek bez odnośnika – oba raporty są niżej (F38) #}
+        {# przy „albo” nagłówek bez odnośnika – oba raporty są niżej #}
         {% if card.alternative %}<strong>Sprawozdanie końcowe albo z postępu</strong>{% else %}<a href="/incydenty/{{ incident.id }}/raporty/{{ r.report.id }}"><strong>{{ r.name }}</strong></a>{% endif %}
         {% if r.deadline %}
         <span class="nowrap">do {{ r.deadline.due_at | local }}</span>
@@ -320,7 +320,7 @@
   {% endif %}
 
   {% else %}
-  {# obie sekcje od najnowszego, z osobą (ocena F34) #}
+  {# obie sekcje od najnowszego, z osobą #}
   <h2>Statusy</h2>
   <ol class="timeline" reversed>
     {% for t in incident.transitions | sort(attribute="at", reverse=true) %}

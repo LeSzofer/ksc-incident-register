@@ -44,7 +44,7 @@ class Field:
     choices: dict | None = None
     secret: bool = False  # można oznaczyć tajemnicę (art. 12 ust. 8)
     required_if: tuple[str, str] | None = None  # wymagane, gdy inne pole ma daną wartość
-    # ocena F17/F18: krótki nagłówek w mianowniku i grupa; brzmienie przepisu (label) zostaje
+    # krótki nagłówek w mianowniku i grupa; brzmienie przepisu (label) zostaje
     # słowo w słowo w linii podstawy – quote=False, gdy label to nasz opis, nie cytat z ustawy
     title: str = ""
     group: str = ""
@@ -566,7 +566,7 @@ def suggestions(db: Session, report: Report) -> dict[str, str]:
 @dataclass(frozen=True)
 class Gap:
     """Brak pola obowiązkowego: najpierw co (nagłówek pola), potem przepis; `key` – kotwica pola
-    na stronie raportu (ocena F8)."""
+    na stronie raportu."""
 
     key: str
     text: str

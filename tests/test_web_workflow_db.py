@@ -74,7 +74,7 @@ def test_cala_sciezka_obslugi(web_user, db, incident):
         "other_states": "nie",
     }
     assert _post(web_user, incident, f"raporty/{early.id}", **content).status_code == 303
-    # pierwszy krok: podsumowanie z wynikiem, nic nie zapisane (ocena F3)
+    # pierwszy krok: podsumowanie z wynikiem, nic nie zapisane
     response = _post(web_user, incident, f"raporty/{early.id}/przekazany", **submit)
     assert response.status_code == 200 and "Sprawdź przed zapisem" in response.text
     assert "w terminie" in response.text and 'name="confirm" value="tak"' in response.text
@@ -86,7 +86,7 @@ def test_cala_sciezka_obslugi(web_user, db, incident):
     _status(web_user, incident, "OBSLUGA")
     assert _status(web_user, incident, "ZAMKNIETY").status_code == 400  # brak wniosków
     response = _status(web_user, incident, "ZAMKNIETY", lessons_learned="Segmentacja sieci OT")
-    assert "Zamknąć incydent? Tego nie można cofnąć." in response.text  # ocena F4
+    assert "Zamknąć incydent? Tego nie można cofnąć." in response.text
     assert 'value="Segmentacja sieci OT"' in response.text
     assert incident.status is S.OBSLUGA
     _status(web_user, incident, "ZAMKNIETY", lessons_learned="Segmentacja sieci OT", confirm="tak")
@@ -221,7 +221,7 @@ def test_usluga_odmawia_niezweryfikowanemu(db, incident):
 
 def test_zarejestrowany_prowadzi_do_rozpoczecia_analizy(web_user, db, incident):
     page = web_user.get(f"/incydenty/{incident.id}").text
-    assert f'href="/incydenty/{incident.id}#zmien-status">Rozpocznij analizę' in page  # F3
+    assert f'href="/incydenty/{incident.id}#zmien-status">Rozpocznij analizę' in page
     tab = web_user.get(f"/incydenty/{incident.id}?zakladka=analiza").text
     assert 'name="target" value="ANALIZA"' in tab  # przycisk w pustym stanie zakładki
     response = _status(web_user, incident, "ANALIZA")
@@ -233,7 +233,7 @@ def test_alternatywy_statusu_zwiniete(web_user, db, incident):
     _classify(web_user, incident)
     page = web_user.get(f"/incydenty/{incident.id}").text
     actions = page.split('<div class="status-actions">')[1]
-    assert actions.index("Rozpocznij obsługę") < actions.index("<details")  # naprzód pierwsze (F4)
+    assert actions.index("Rozpocznij obsługę") < actions.index("<details")  # naprzód pierwsze
     assert "<summary>Cofnij do analizy…</summary>" in actions
     assert "<summary>Odrzuć jako fałszywy alarm…</summary>" in actions
 
@@ -243,10 +243,10 @@ def test_braki_raportu_z_odnosnikami(web_user, db, incident):
     _classify(web_user, incident)
     early = _report(db, incident, ReportType.EARLY_WARNING)
     page = web_user.get(f"/incydenty/{incident.id}/raporty/{early.id}").text
-    assert '<a href="#pole-duration">Czas trwania</a>' in page  # F8: odnośnik, nagłówek pierwszy
-    assert 'href="#przekazanie">Przejdź do oznaczenia' in page  # F16
-    assert 'aria-describedby="basis-duration"' in page  # F24
-    assert 'class="menu-logout"' in page  # F11: „Wyloguj” w menu na telefonie
+    assert '<a href="#pole-duration">Czas trwania</a>' in page  # odnośnik, nagłówek pierwszy
+    assert 'href="#przekazanie">Przejdź do oznaczenia' in page
+    assert 'aria-describedby="basis-duration"' in page
+    assert 'class="menu-logout"' in page  # „Wyloguj” w menu na telefonie
 
 
 def test_gdzie_szukac_progow_wg_sektora(web_user, db, incident):
@@ -260,3 +260,13 @@ def test_gdzie_szukac_progow_wg_sektora(web_user, db, incident):
     assert "Dz. U. poz. 2180" in tab and "art. 32 pkt 1" in tab
     assert "smart metering" not in tab  # bez ściągi z wartościami (decyzja autora 12.12)
     assert 'name="justification"' in tab  # ocena nadal ręczna
+
+
+def test_po_bledzie_zapisu_tresc_oznaczona_jako_niezapisana(web_user, db, incident):
+    _status(web_user, incident, "ANALIZA")
+    _classify(web_user, incident)
+    early = _report(db, incident, ReportType.EARLY_WARNING)
+    response = _post(web_user, incident, f"raporty/{early.id}", duration="x" * 10_001)
+    assert response.status_code == 400 and 'data-dirty="1"' in response.text
+    page = web_user.get(f"/incydenty/{incident.id}/raporty/{early.id}").text
+    assert 'data-dirty="1"' not in page  # zwykłe wejście – bez znacznika

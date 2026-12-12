@@ -117,14 +117,11 @@ def create_app() -> FastAPI:
         stan: str = "",
         q: str = "",
         opiekun: str = "",
-        moje: bool = False,  # dawny filtr „Tylko moje” = opiekun „ja”
     ):
         """Rejestr incydentów – strona startowa Kierownika i Pracownika (moduł 5b)."""
         if user.role is Role.ADMIN:  # decyzja autora: Administrator od razu w swoim panelu
             return RedirectResponse("/admin/uzytkownicy", status_code=303)
         tab = stan if stan in TABS else ""  # zły filtr = wszystkie
-        if moje:
-            opiekun = "ja"
         people = db.scalars(
             select(User)
             .where(User.is_active.is_(True), User.role.in_([Role.KIEROWNIK, Role.PRACOWNIK]))

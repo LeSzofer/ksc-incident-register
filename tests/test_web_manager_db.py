@@ -72,7 +72,7 @@ def test_potwierdzenie_danych_pracownika(manager_web, manager, db):
     page = manager_web.get("/kierownik/uzytkownicy").text
     assert "+48 22 000 00 01" in page and "niepotwierdzone" in page
     second = make_user(db, "drugi")
-    response = manager_web.post(  # kilka osób jednym PIN-em (ocena F26)
+    response = manager_web.post(  # kilka osób jednym PIN-em
         "/kierownik/uzytkownicy/potwierdz",
         data={"pin": PIN, "csrf_token": _token(manager_web), "user_ids": [employee.id, second.id]},
     )

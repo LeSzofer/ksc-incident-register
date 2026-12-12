@@ -1,4 +1,4 @@
-"""Wartości na stronie: e-mail, telefon, opis dziennika zmian (ocena F22, F27). Dane fikcyjne."""
+"""Wartości na stronie: e-mail, telefon, opis dziennika zmian. Dane fikcyjne."""
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -31,7 +31,7 @@ def test_email_z_polska_domena():
 
 
 def test_kazda_ikonka_ma_nazwe_pola():
-    assert HELP_NAMES.keys() == HELP.keys()  # opis dla czytnika: „Wyjaśnienie: …” (F42)
+    assert HELP_NAMES.keys() == HELP.keys()  # opis dla czytnika: „Wyjaśnienie: …”
 
 
 AT = datetime(2026, 12, 4, 9, tzinfo=UTC)

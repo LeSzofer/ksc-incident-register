@@ -165,7 +165,7 @@ def test_opiekunem_tylko_aktywny_kierownik_lub_pracownik(owner_web, db, incident
     assert response.status_code == 400 and "aktywny Kierownik albo Pracownik" in response.text
 
 
-# --- „Przejmij opiekę” (ocena F37, decyzja autora nr 17) -------------------------------------
+# --- „Przejmij opiekę” (decyzja autora nr 17) -------------------------------------
 
 
 def _take_over(web, incident):

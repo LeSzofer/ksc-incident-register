@@ -185,8 +185,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--ok-soft);
   border: 1px solid var(--ok);
 }
-[role="status"].notice { color: var(--text); background: var(--soon-soft); border-color: var(--soon); } /* informacja, nie sukces (F18) */
-.report-field h3 { scroll-margin-top: calc(var(--bar-h) + 1rem); } /* cel odnośników z listy braków (F8) */
+[role="status"].notice { color: var(--text); background: var(--soon-soft); border-color: var(--soon); } /* informacja, nie sukces */
+.report-field h3 { scroll-margin-top: calc(var(--bar-h) + 1rem); } /* cel odnośników z listy braków */
 .notice p, [role="alert"] p { margin: 0 0 .4rem; }
 .notice ul, [role="alert"] ul { margin: .2rem 0 .4rem; }
 
@@ -267,7 +267,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .menu ul { list-style: none; margin: 0; padding: 0; }
 .menu a {
   display: block;
-  padding: .625rem 1.25rem; /* 10 + 24 + 10 = 44 px (ocena F24) */
+  padding: .625rem 1.25rem; /* 10 + 24 + 10 = 44 px */
   color: var(--court-ink);
   text-decoration: none;
   font-size: var(--fs-m);
@@ -284,7 +284,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .content { flex: 1; min-width: 0; padding: 1.75rem clamp(1rem, 3vw, 2.25rem); }
 .panel {
   max-width: 80rem;
-  margin-inline: auto; /* na szerokim ekranie treść na środku obszaru obok menu, nie przy lewej (F26) */
+  margin-inline: auto; /* na szerokim ekranie treść na środku obszaru obok menu, nie przy lewej */
   padding: 1.75rem clamp(1rem, 2.5vw, 2rem);
   background: var(--surface);
   border: 1px solid var(--rule);
@@ -312,7 +312,7 @@ td input { width: 9rem; }
 .hint { color: var(--muted); font-size: var(--fs-s); }
 .back { margin: 0 0 .75rem; font-size: var(--fs-s); }
 
-/* „Przejdź do treści” – widoczny dopiero po fokusie klawiaturą (ocena F44) */
+/* „Przejdź do treści” – widoczny dopiero po fokusie klawiaturą */
 .skip-link { position: absolute; left: .5rem; top: -3rem; z-index: 30; padding: .5rem .75rem; color: var(--text); background: var(--surface); border: 2px solid var(--rule); }
 .skip-link:focus { top: .5rem; }
 .content:focus { outline: none; }
@@ -340,7 +340,7 @@ td label.check input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: v
     overflow-y: auto;
   }
   .shell:not(.menu-open) .menu { margin-left: calc(-1 * var(--menu-width)); }
-  /* F28: bez skryptu menu to zwykła lista pod belką, a martwe przyciski znikają */
+  /* bez skryptu menu to zwykła lista pod belką, a martwe przyciski znikają */
   .no-js .menu { position: static; width: auto; }
   .no-js .shell { flex-direction: column; }
   .no-js .shell:not(.menu-open) .menu { margin-left: 0; }
@@ -370,7 +370,7 @@ td label.check input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: v
 .dl-row-przekroczony td.when { color: var(--late); }
 .dl-row-zblizajacy td.when { color: var(--soon); }
 /* telefon: każdy wiersz wokandy to karta – termin i stan na górze, sprawa, potem reszta
-   z podpisami (ocena F23); na komputerze tabela bez zmian */
+   z podpisami; na komputerze tabela bez zmian */
 @media (max-width: 760px) {
   .docket thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .docket, .docket tbody { display: block; }
@@ -441,7 +441,7 @@ td label.check input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: v
   .due .btn { justify-self: start; }
 }
 
-/* potwierdzenie przed zapisem, którego nie da się cofnąć (ocena F3, F4) */
+/* potwierdzenie przed zapisem, którego nie da się cofnąć */
 .confirm { scroll-margin-top: calc(var(--bar-h) + 1rem); margin: 1rem 0 1.25rem; padding: 1rem 1.25rem; background: var(--surface); border: 2px solid var(--rule); }
 .confirm h3 { margin: 0 0 .75rem; font-size: var(--fs-m); }
 .confirm .facts { margin-bottom: .75rem; }
@@ -454,7 +454,7 @@ td label.check input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: v
 .tabs a:hover { background: var(--surface-2); }
 .tabs a[aria-current="page"] { border-bottom-color: var(--court); font-weight: 700; }
 .state-tabs { margin-top: 1rem; }
-.tabs.has-more { mask-image: linear-gradient(to right, var(--rule) 85%, transparent); } /* jest więcej (F13) */
+.tabs.has-more { mask-image: linear-gradient(to right, var(--rule) 85%, transparent); } /* jest więcej */
 .filters-box > summary { display: none; } /* na komputerze filtry zawsze widoczne */
 .state-tabs .count { font-weight: 500; font-variant-numeric: tabular-nums; }
 :root[data-theme="dark"] .tabs a[aria-current="page"] { border-bottom-color: var(--link); }
@@ -506,7 +506,7 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
 }
 .info-btn:hover, .info:focus-within .info-btn { color: var(--court-ink); background: var(--court); border-color: var(--court); }
 :root[data-theme="dark"] .info-btn:hover, :root[data-theme="dark"] .info:focus-within .info-btn { color: var(--primary-ink); background: var(--primary); border-color: var(--primary); }
-/* zamknięty dymek nie zajmuje miejsca – bez poziomego przewijania strony (ocena F13) */
+/* zamknięty dymek nie zajmuje miejsca – bez poziomego przewijania strony */
 .info-tip {
   display: none;
   position: absolute; z-index: 20; left: -.5rem; bottom: calc(100% + .5rem);
@@ -517,7 +517,7 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
   color: var(--text); background: var(--surface);
   border: 2px solid var(--rule);
 }
-/* obszar dotyku 44 px wokół małej ikonki (ocena F24) – widoczna ikonka bez zmian */
+/* obszar dotyku 44 px wokół małej ikonki – widoczna ikonka bez zmian */
 .info-btn { position: relative; }
 .info-btn::after { content: ""; position: absolute; inset: -.775rem; }
 .info:hover .info-tip, .info:focus-within .info-tip { display: block; }
@@ -529,11 +529,11 @@ input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity
 .report-field { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .report-field h3 { margin: 0 0 .15rem; font-size: var(--fs-m); line-height: 1.4; }
 .report-field h3 .opt { font-weight: 400; color: var(--muted); }
-.report-form .form-group { margin: 2rem 0 0; } /* grupa pól (ocena F17) – nagłówek jak sekcja */
+.report-form .form-group { margin: 2rem 0 0; } /* grupa pól – nagłówek jak sekcja */
 .report-field .hint { margin: 0 0 .6rem; }
 .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1rem; }
 .dirty-note { font-size: var(--fs-s); font-weight: 700; color: var(--soon); }
-.unowned { font-weight: 700; color: var(--soon); } /* nikt nie odpowiada – słowo, nie sam kolor (F12) */
+.unowned { font-weight: 700; color: var(--soon); } /* nikt nie odpowiada – słowo, nie sam kolor */
 .submit-box { scroll-margin-top: calc(var(--bar-h) + 1rem); }
 .suggested { margin: -.3rem 0 .6rem; font-size: var(--fs-s); font-weight: 600; color: var(--soon); }
 label.secret { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; font-weight: 500; }
@@ -565,15 +565,15 @@ details.status-form summary { cursor: pointer; font-weight: 700; }
 .print-field .basis { font-size: var(--fs-s); color: var(--muted); margin: 0 0 .3rem; }
 .print-secret { display: inline-block; margin-top: .3rem; padding: .05rem .4rem; border: 1.5px solid var(--late); color: var(--late); font-weight: 700; font-size: var(--fs-s); }
 .print-actions { display: flex; gap: .75rem; margin-bottom: 1.25rem; }
-/* szkic nie może wyglądać jak raport przekazany (ocena F29): pasek u góry + znak na każdej stronie */
+/* szkic nie może wyglądać jak raport przekazany: pasek u góry + znak na każdej stronie */
 .print-draft { margin: 0 0 1rem; padding: .5rem .75rem; border: 2px solid var(--rule); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 .print-draft-mark { display: none; }
 @media print {
-  /* F25: zwykła strona drukuje się bez szyny, belki i przycisków nawigacji */
+  /* zwykła strona drukuje się bez szyny, belki i przycisków nawigacji */
   .topbar, .menu, .skip-link, .take-over, .tabs, .theme-toggle { display: none !important; }
   .content { padding: 0; }
   .panel { border: 0; padding: 0; max-width: none; }
-  /* druk zawsze w barwach jasnych – niezależnie od motywu na ekranie (ocena F28) */
+  /* druk zawsze w barwach jasnych – niezależnie od motywu na ekranie */
   :root, :root[data-theme="dark"] {
     --bg: #fff; --surface: #fff; --surface-2: #fff; --text: #000; --muted: #333;
     --line: #999; --rule: #000; --late: #000; --link: #000; color-scheme: light;

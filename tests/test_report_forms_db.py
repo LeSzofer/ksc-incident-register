@@ -168,7 +168,7 @@ def test_podpowiedz_oznaczona_na_stronie_raportu(web, db, clock, case):
     db.flush()
     report = _report(db, case["incident"], ReportType.NOTIFICATION)
     page = web.get(f"/incydenty/{case['incident'].id}/raporty/{report.id}").text
-    assert page.count('class="suggested"') == 1 and 'value="20000"' in page  # ocena F5
+    assert page.count('class="suggested"') == 1 and 'value="20000"' in page
 
 
 # --- sprawozdanie końcowe (art. 12a) -------------------------------------------------------------
@@ -316,12 +316,12 @@ def test_wydruk_z_oznaczeniem_tajemnicy(web, db, clock, notified):
         db, report, by=user, data={"description": "Szczegóły sieci OT", "secret_description": "tak"}
     )
     html = web.get(f"/incydenty/{incident.id}/raporty/{report.id}/druk").text
-    assert "Opis incydentu, zakłócenia i szkody" in html  # nagłówek w mianowniku (ocena F18)
+    assert "Opis incydentu, zakłócenia i szkody" in html  # nagłówek w mianowniku
     assert "art. 12a pkt 1 UKSC: „szczegółowy opis incydentu poważnego" in html  # słowo w słowo
-    assert '<h2 class="print-group">Opis i źródło</h2>' in html  # grupa pól (ocena F17)
+    assert '<h2 class="print-group">Opis i źródło</h2>' in html  # grupa pól
     assert "Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC" in html
-    assert "Szkic – nieprzekazany" not in html and "data-print" in html  # raz, w pasku (F21)
-    assert '<p class="print-draft">Szkic – nie przekazano do CSIRT</p>' in html  # ocena F29
+    assert "Szkic – nieprzekazany" not in html and "data-print" in html  # raz, w pasku
+    assert '<p class="print-draft">Szkic – nie przekazano do CSIRT</p>' in html
 
 
 def test_strony_wniosku_i_postepu(web, db, clock, notified):
@@ -391,7 +391,7 @@ def test_zamkniecie_przypomina_o_zaleglych_raportach(web, db, clock, notified):
     page = web.get(report_url).text
     assert "Przekazuje się po zakończeniu obsługi" in page  # końcowe – bez formularza „przekazany”
     assert 'name="reference_number"' not in page
-    assert 'zakladka=raporty">Przejdź do raportów incydentu' in page  # dalszy krok (ocena F21)
+    assert 'zakladka=raporty">Przejdź do raportów incydentu' in page  # dalszy krok
     _close(db, incident, NOTIFY_AT + timedelta(hours=1))
     page = web.get(f"/incydenty/{incident.id}").text
     assert "nadal czekają na przekazanie" in page and "termin biegnie" in page
@@ -416,8 +416,8 @@ def test_zakladka_raporty_dwie_sekcje(web, db, clock, notified):
     assert "EW-1" not in pending and 'name="reference_number"' not in tab  # formularz – w raporcie
     assert sent.index("EW-1") < sent.index("ZG-1") and "w terminie" in sent
     card = pending.split("Sprawozdanie końcowe albo z postępu")[0].rsplit("<li", 1)[1]
-    assert "<a " not in card  # nagłówek „albo” bez odnośnika – oba raporty niżej (F38)
-    basics = web.get(f"/incydenty/{incident.id}").text  # formularz zamknięcia (F39)
+    assert "<a " not in card  # nagłówek „albo” bez odnośnika – oba raporty niżej
+    basics = web.get(f"/incydenty/{incident.id}").text  # formularz zamknięcia
     assert "</a> albo <a " in basics.split("Po zamknięciu nadal trzeba przekazać")[1]
 
 

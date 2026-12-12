@@ -38,7 +38,7 @@
         {% else %}
           {{ item("/", "Incydenty i terminy") }}
           {{ item("/podmiot", "Dane o firmie") }}
-          {# części strony „Dane o firmie” – wcięte, żeby nie udawały osobnych stron (ocena F30) #}
+          {# części strony „Dane o firmie” – wcięte, żeby nie udawały osobnych stron #}
           <li class="sub"><a href="/podmiot#csirt">Dane CSIRT</a></li>
           <li class="sub"><a href="/podmiot#iod">Inspektor ochrony danych</a></li>
           {% if user.role.value == "KIEROWNIK" %}
@@ -52,7 +52,7 @@
         <li class="mobile-only"><hr></li>
         <li class="mobile-only menu-user">{{ user.first_name }} {{ user.last_name }}<small>{{ ROLE_NAMES[user.role] }}</small></li>
         <li class="mobile-only"><button class="theme-toggle btn-plain" type="button">Motyw</button></li>
-        {# F11: na telefonie „Wyloguj” w menu, nie jako najmocniejszy przycisk belki #}
+        {# na telefonie „Wyloguj” w menu, nie jako najmocniejszy przycisk belki #}
         <li class="mobile-only"><form method="post" action="/logout" class="menu-logout">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit" class="btn-plain">Wyloguj</button>
