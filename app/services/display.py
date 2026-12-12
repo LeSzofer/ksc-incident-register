@@ -7,6 +7,7 @@ from datetime import datetime
 from app.config import get_settings
 from app.services.deadlines import ReportType
 from app.services.incident_workflow import IncidentStatus
+from app.services.notes import NOTE_KINDS, NoteKind
 from app.services.register import REPORT_NAMES
 from app.services.report_content import FORMS, NOTIFICATION_PUBLIC
 
@@ -31,8 +32,78 @@ FIELD_LABELS = {
     "submitted_at": "przekazano",
     "reference_number": "nr referencyjny",
     "parent_report_id": "raport uzupełniany",
+    "users_adverse_impact": "niekorzystny wpływ na usługi (art. 11 ust. 2b)",
+    "users_informed_at": "poinformowano użytkowników",
+    "users_notice": "informowanie użytkowników – opis",
+    "kind": "rodzaj",
+    "text": "treść",
+    "author_id": "autor",
+    "from_status": "z",
+    "to_status": "na",
+    "comment": "komentarz",
+    "at": "moment",
+    "affected_users": "liczba użytkowników",
+    "impact_duration_minutes": "czas oddziaływania (min)",
+    "geographic_scope": "zasięg geograficzny",
+    "sector_factors": "czynniki sektorowe",
+    "justification": "uzasadnienie",
+    "assessed_at": "ocena z",
+    "login": "login",
+    "role": "rola",
+    "is_active": "aktywne",
+    "must_change_password": "wymuszona zmiana hasła",
+    "first_name": "imię",
+    "last_name": "nazwisko",
+    "phone": "telefon",
+    "email": "e-mail",
+    "verified_at": "zweryfikowano",
+    "verified_by_id": "zweryfikował(a)",
+    "password_hash": "hasło",
+    "pin_hash": "PIN",
+    "pin_failed_attempts": "błędne PIN-y",
+    "failed_logins": "nieudane logowania",
+    "locked_until": "blokada do",
+    "name": "nazwa",
+    "address": "adres",
+    "nip": "NIP",
+    "registry_number": "numer z rejestru",
+    "regon": "REGON",
+    "regulated_activity_number": "rejestr działalności regulowanej",
+    "correspondence_address": "adres do korespondencji",
+    "e_delivery_address": "adres do doręczeń elektronicznych",
+    "entity_type": "typ podmiotu",
+    "annex": "załącznik",
+    "sector": "sektor",
+    "subsector": "podsektor",
+    "entity_kind": "rodzaj podmiotu",
+    "size_category": "kategoria wielkości",
+    "is_critical_entity": "podmiot krytyczny",
+    "competent_csirt": "właściwy CSIRT",
+    "dpo_name": "IOD",
+    "dpo_email": "IOD – e-mail",
+    "dpo_phone": "IOD – telefon",
 }
-HIDDEN_FIELDS = {"id", "number", "incident_id", "created_at"}  # techniczne – nie w historii
+# techniczne – nie w historii (sesja: skróty identyfikatora i czas działania)
+HIDDEN_FIELDS = {
+    "id",
+    "number",
+    "incident_id",
+    "created_at",
+    "updated_at",
+    "token_hash",
+    "csrf_token",
+    "last_activity",
+}
+PERSON_FIELDS = {"owner_id", "author_id", "verified_by_id", "user_id"}
+# w bierniku – „utworzono notatkę”, „zmieniono dane o firmie”
+TABLE_LABELS = {
+    "incident": "incydent",
+    "status_transition": "zmianę statusu",
+    "classification_assessment": "ocenę klasyfikacji",
+    "incident_note": "notatkę",
+    "entity": "dane o firmie",
+    "app_user": "konto",
+}
 CONTENT_LABELS = {f.key: f.heading for f in (*NOTIFICATION_PUBLIC, *sum(FORMS.values(), ()))} | {
     "changes_note": "Uwagi do aktualizacji",
     "secret": "Oznaczenie tajemnicy",
@@ -58,6 +129,8 @@ def audit_value(value) -> str:
             return IncidentStatus(value).label
         if value in ReportType.__members__:
             return REPORT_NAMES[ReportType(value)]
+        if value in {k.value for k in NoteKind}:
+            return NOTE_KINDS[NoteKind(value)]
         if len(value) >= 19 and value[4] == "-" and "T" in value:
             try:
                 return local_time(datetime.fromisoformat(value))
@@ -101,6 +174,31 @@ def _content_keys(before, after) -> list[str]:
     return [CONTENT_LABELS.get(k, k) for k in keys]
 
 
+def person_ids(log) -> set[int]:
+    """Konta wskazane w zmianach (opiekun, autor, weryfikujący, sesja) – do zamiany na nazwiska."""
+    return {
+        v
+        for entry, _ in log
+        for field, pair in entry.changes.items()
+        if field in PERSON_FIELDS
+        for v in pair
+        if isinstance(v, int)
+    }
+
+
+def people_names(db, ids: set[int]) -> dict[int, str]:
+    from sqlalchemy import select
+
+    from app.models import User  # import tutaj – modele importują usługi
+
+    if not ids:
+        return {}
+    return {
+        u.id: f"{u.first_name} {u.last_name}"
+        for u in db.scalars(select(User).where(User.id.in_(ids)))
+    }
+
+
 def _person(people: dict[int, str]):
     return lambda user_id: people.get(user_id, f"konto nr {user_id}") if user_id else "–"
 
@@ -123,21 +221,29 @@ def history_rows(log, report_names: dict[int, str], people: dict[int, str]) -> l
                 keys = _content_keys(before, after) if update else []
                 items.append(f"{label}: {', '.join(keys)}" if keys else label)
                 continue
-            show = _person(people) if field == "owner_id" else audit_value
+            show = _person(people) if field in PERSON_FIELDS else audit_value
             text = f"{show(before)} → {show(after)}" if update else show(after)
             items.append(f"{label}: {text}")
-        if not items and not entry.comment:
-            continue
-        what = "incydent"
-        if entry.table_name == "report":
-            what = f"raport „{report_names.get(entry.record_id, 'usunięty')}”"
+        if entry.table_name == "user_session":  # logowanie / koniec sesji – bez szczegółów
+            action = "logowanie" if entry.action == "INSERT" else "koniec sesji"
+            before, after = entry.changes.get("user_id", [None, None])
+            items = [f"konto: {_person(people)(after if entry.action == 'INSERT' else before)}"]
+        else:
+            if not items and not entry.comment:
+                continue
+            what = TABLE_LABELS.get(entry.table_name, entry.table_name)
+            if entry.table_name == "report":
+                what = f"raport „{report_names.get(entry.record_id, 'usunięty')}”"
+            action = f"{AUDIT_ACTIONS.get(entry.action, entry.action)} {what}"
         rows.append(
             {
                 "at": entry.at,
                 "who": f"{who.first_name} {who.last_name}" if who else "system",
-                "what": f"{AUDIT_ACTIONS.get(entry.action, entry.action)} {what}",
+                "what": action,
                 "changes": items,
                 "comment": entry.comment,
+                "table": entry.table_name,
+                "record_id": entry.record_id,
             }
         )
     return rows

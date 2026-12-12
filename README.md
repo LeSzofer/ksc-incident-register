@@ -2,7 +2,7 @@
 
 System rejestracji i obsługi incydentów zgodny z ustawą o krajowym systemie cyberbezpieczeństwa (UKSC) po nowelizacji wdrażającej dyrektywę NIS2. Aplikacja prowadzi rejestr incydentów, pilnuje ustawowych terminów zgłoszeń (24 h / 72 h / sprawozdanie końcowe), śledzi statusy obsługi i generuje raporty z gotowych szablonów.
 
-> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja i raporty do CSIRT; w przygotowaniu: informowanie użytkowników usług i podgląd dziennika zmian dla całej aplikacji. Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
+> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja, raporty do CSIRT, informowanie użytkowników usług, notatki i dziennik zmian. Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
 
 Projekt zaliczeniowy z przedmiotu *Standardy cyberbezpieczeństwa* (forma A – aplikacja).
 Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport końcowy). System zgłaszania incydentów z terminami, statusami i szablonami raportów”.
@@ -17,7 +17,7 @@ Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport koń
 
 **Jak.** Aplikacja:
 
-- prowadzi rejestr incydentów z pełną historią zmian,
+- prowadzi rejestr incydentów z pełną historią zmian (dziennik zmian dla Kierownika i Administratora) i notatkami do incydentów,
 - prowadzi klasyfikację incydentu na podstawie kryteriów z art. 11 ust. 4 (ocenę wpisuje zespół; aplikacja wskazuje akt z progami dla sektora podmiotu),
 - automatycznie wylicza terminy wczesnego ostrzeżenia, zgłoszenia i sprawozdania końcowego oraz ostrzega o zbliżających się i przekroczonych terminach,
 - udostępnia formularze raportów z polami wymaganymi przez art. 12 i art. 12a (brzmienie przepisów słowo w słowo), sprawdza ich kompletność, zapisuje moment przekazania i numer referencyjny z systemu z art. 46 oraz drukuje raport do PDF z przeglądarki.
@@ -35,7 +35,7 @@ Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport koń
 | Sprawozdanie końcowe – miesiąc od zgłoszenia | art. 11 ust. 1 pkt 4c, art. 12a UKSC |
 | Sprawozdanie z postępu, gdy obsługa trwa dłużej | art. 12b UKSC |
 | Oznaczanie tajemnic prawnie chronionych | art. 12 ust. 8 UKSC |
-| Informowanie użytkowników usług (w przygotowaniu) | art. 11 ust. 2b UKSC |
+| Informowanie użytkowników usług | art. 11 ust. 2b UKSC |
 | Zarządzanie incydentami w SZBI | PN-EN ISO/IEC 27001:2023, zał. A, pkt 5.24–5.28, 6.8 |
 
 Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 2026 r. poz. 20 z późn. zm.). Szczegóły w [docs/PLAN.md](docs/PLAN.md).

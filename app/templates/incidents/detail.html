@@ -26,6 +26,8 @@
     "przekazany": "Raport oznaczony jako przekazany – kolejne terminy liczą się od tej chwili.",
     "zapisano": "Zmiany zapisane.",
     "opieka": "Jesteś teraz opiekunem incydentu.",
+    "notatka": "Notatka dodana.",
+    "uzytkownicy": "Zapisano informowanie użytkowników usług.",
   } %}
   {% if info in infos %}<p role="status">{{ infos[info] }}</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -69,6 +71,41 @@
     {% if incident.lessons_learned %}<dt>Wnioski</dt><dd class="text">{{ incident.lessons_learned }}</dd>{% endif %}
     {% if incident.rejection_reason %}<dt>Uzasadnienie odrzucenia</dt><dd class="text">{{ incident.rejection_reason }}</dd>{% endif %}
   </dl>
+
+  {% if incident.is_serious %}
+  {# art. 11 ust. 2b UKSC (FR-12): zadanie z zapisem – decyzja autora nr 29 #}
+  {% set uf = users_form or {} %}
+  {% set decided = incident.users_adverse_impact is not none %}
+  <section class="users-notice{% if not decided %} notice{% endif %}" aria-labelledby="uzytkownicy">
+    <h2 id="uzytkownicy">Informowanie użytkowników usług</h2>
+    <p class="hint">Art. 11 ust. 2b UKSC: podmiot informuje użytkowników swoich usług o incydencie poważnym, jeżeli ma on niekorzystny wpływ na świadczenie tych usług.</p>
+    {% if decided %}
+    <dl class="facts">
+      <dt>Niekorzystny wpływ</dt><dd>{{ "tak" if incident.users_adverse_impact else "nie" }}</dd>
+      {% if incident.users_adverse_impact %}<dt>Poinformowano</dt><dd>{{ incident.users_informed_at | local }}</dd>{% endif %}
+      <dt>{{ "Jak i o czym" if incident.users_adverse_impact else "Uzasadnienie" }}</dt><dd class="text">{{ incident.users_notice }}</dd>
+    </dl>
+    {% else %}
+    <p><strong>Do uzupełnienia:</strong> oceń wpływ na usługi i zapisz, czy i jak poinformowano użytkowników.</p>
+    {% endif %}
+    <details class="users-form"{% if not decided or users_form %} open{% endif %}>
+      <summary>{{ "Popraw" if decided else "Uzupełnij" }}</summary>
+      <form method="post" action="/incydenty/{{ incident.id }}/uzytkownicy">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% set adverse = uf.adverse or ("tak" if incident.users_adverse_impact else "nie" if decided else "") %}
+        <fieldset class="choice">
+          <legend>Czy incydent ma niekorzystny wpływ na świadczenie usług?</legend>
+          <label><input type="radio" name="adverse" value="tak" {{ "checked" if adverse == "tak" }} required> tak – użytkownicy muszą zostać poinformowani</label>
+          <label><input type="radio" name="adverse" value="nie" {{ "checked" if adverse == "nie" }}> nie</label>
+        </fieldset>
+        <p data-show-if="adverse=tak"><label>Kiedy poinformowano <input type="datetime-local" name="informed_at" value="{{ uf.informed_at or '' }}" max="{{ now_input }}"></label></p>
+        <p><label>Jak i o czym poinformowano (kanał, treść) – albo uzasadnienie, gdy brak wpływu
+          <textarea name="note" rows="3" maxlength="2000" required>{{ uf.note if uf else (incident.users_notice or "") }}</textarea></label></p>
+        <button type="submit" class="btn-accept">Zapisz</button>
+      </form>
+    </details>
+  </section>
+  {% endif %}
 
   {% if targets %}
   {% set f = status_form or {} %}
@@ -317,6 +354,30 @@
     </details>
     {% endif %}
   </div>
+  {% endif %}
+
+  {% elif tab == "notatki" %}
+  {# notatki do incydentu (FR-18) – bez edycji i usuwania; każda trafia do dziennika zmian #}
+  {% set nf = note_form or {} %}
+  <form method="post" action="/incydenty/{{ incident.id }}/notatki" class="status-form note-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p><label>Rodzaj
+      <select name="kind" required>
+        <option value="">– wybierz –</option>
+        {% for value, label in note_kinds.items() %}<option value="{{ value.value }}" {{ "selected" if nf.kind == value.value }}>{{ label }}</option>{% endfor %}
+      </select></label></p>
+    <p><label>Treść <textarea name="text" rows="3" maxlength="2000" required>{{ nf.text or "" }}</textarea></label></p>
+    <button type="submit" class="btn-accept">Dodaj notatkę</button>
+  </form>
+  {% if notes %}
+  <ol class="notes">
+    {% for n, author in notes %}
+    <li><p class="note-head"><strong>{{ note_kinds[n.kind] }}</strong> <span class="hint">{{ n.created_at | local }} · {{ author.first_name }} {{ author.last_name }}</span></p>
+      <p class="text">{{ n.text }}</p></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="hint">Brak notatek.</p>
   {% endif %}
 
   {% else %}

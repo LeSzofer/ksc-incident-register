@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models import Base
 from app.services.incident_workflow import IncidentStatus
+from app.services.notes import NoteKind
 
 
 def _status(name: str) -> Enum:
@@ -61,6 +62,11 @@ class Incident(Base):
     # opiekun zgłoszenia – zmienia go Kierownik (zastępstwo, decyzja P4)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
 
+    # art. 11 ust. 2b UKSC (FR-12): niekorzystny wpływ na usługi – None = jeszcze nie oceniono
+    users_adverse_impact: Mapped[bool | None]
+    users_informed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    users_notice: Mapped[str | None] = mapped_column(Text)  # jak poinformowano albo uzasadnienie
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     transitions: Mapped[list["StatusTransition"]] = relationship(
@@ -81,3 +87,18 @@ class StatusTransition(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     incident: Mapped[Incident] = relationship(back_populates="transitions")
+
+
+class IncidentNote(Base):
+    """Notatka do incydentu (FR-18) – bez edycji i usuwania."""
+
+    __tablename__ = "incident_note"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incident.id"), index=True)
+    kind: Mapped[NoteKind] = mapped_column(
+        Enum(NoteKind, native_enum=False, create_constraint=True, name="kind")
+    )
+    text: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
