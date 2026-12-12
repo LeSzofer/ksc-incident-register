@@ -27,6 +27,7 @@ from app.services.deadlines import (
     initial_deadlines,
     interim_report_deadline,
     reports_after_notification,
+    uodo_deadline,
 )
 from app.services.incident_workflow import IncidentStatus
 
@@ -37,6 +38,7 @@ REPORT_NAMES = {
     ReportType.PROGRESS: "Sprawozdanie z postępu",
     ReportType.FINAL: "Sprawozdanie końcowe",
     ReportType.SUPPLEMENT: "Uzupełnienie",
+    ReportType.UODO: "Zgłoszenie do Prezesa UODO",
 }
 
 
@@ -102,7 +104,12 @@ class ReportDeadline:
 def _deadlines(
     entity_type: EntityType, incident: Incident, reports: list[Report], now: datetime
 ) -> dict[ReportType, Deadline]:
-    deadlines = {d.report_type: d for d in initial_deadlines(entity_type, incident.detected_at)}
+    deadlines: dict[ReportType, Deadline] = {}
+    if incident.breach_found_at is not None:  # tor RODO – niezależny od UKSC i typu podmiotu
+        deadlines[ReportType.UODO] = uodo_deadline(incident.breach_found_at)
+    if entity_type is None:  # bez typu podmiotu nie da się ustalić raportów do CSIRT
+        return deadlines
+    deadlines |= {d.report_type: d for d in initial_deadlines(entity_type, incident.detected_at)}
     notification = next(
         (r for r in reports if r.report_type is ReportType.NOTIFICATION and r.submitted_at), None
     )
@@ -140,8 +147,13 @@ def _deadline_for(
 def report_deadlines(
     entity_type: EntityType | None, incident: Incident, reports: list[Report], now: datetime
 ) -> list[ReportDeadline]:
-    deadlines = _deadlines(entity_type, incident, reports, now) if entity_type else {}
-    own = {r.id: _deadline_for(entity_type, r, deadlines) if entity_type else None for r in reports}
+    deadlines = _deadlines(entity_type, incident, reports, now)
+    own = {
+        r.id: _deadline_for(entity_type, r, deadlines)
+        if entity_type or r.report_type is ReportType.UODO
+        else None
+        for r in reports
+    }
 
     def order(report: Report):  # najpierw według terminu, raporty bez terminu na końcu
         deadline = own[report.id]
@@ -232,14 +244,19 @@ def next_deadline(
     Decyzja autora (5c, nr 10): incydent jeszcze niesklasyfikowany pokazuje termin pierwszego
     raportu liczony od wykrycia – zegar biegnie, zanim ktoś oceni, czy incydent jest poważny.
     """
-    if entity_type is None:
-        return None
-    if _not_classified_yet(incident):
+    tentative = []
+    if entity_type is None:  # bez typu podmiotu – tylko zgłoszenie do UODO (tor RODO)
+        reports = [r for r in reports if r.report_type is ReportType.UODO]
+    elif _not_classified_yet(incident):
         first = min(initial_deadlines(entity_type, incident.detected_at), key=lambda d: d.due_at)
         name = f"Klasyfikacja – ew. {REPORT_NAMES[first.report_type].lower()}"
         status = deadline_status(first, now)
-        return NextDeadline(name, first.due_at, status, tentative=True, basis=first.legal_basis)
-    candidates = [
+        tentative.append(
+            NextDeadline(name, first.due_at, status, tentative=True, basis=first.legal_basis)
+        )
+        # przed klasyfikacją raporty CSIRT jeszcze nie istnieją – zostaje tylko zgłoszenie UODO
+        reports = [r for r in reports if r.report_type is ReportType.UODO]
+    candidates = tentative + [
         NextDeadline(
             item.name,
             item.deadline.due_at,
@@ -250,7 +267,11 @@ def next_deadline(
         for item in report_deadlines(entity_type, incident, reports, now)
         if item.deadline and item.report.submitted_at is None and not item.report.not_applicable
     ]
-    progress = _deadlines(entity_type, incident, reports, now).get(ReportType.PROGRESS)
+    progress = (
+        _deadlines(entity_type, incident, reports, now).get(ReportType.PROGRESS)
+        if entity_type
+        else None
+    )
     if progress and not any(r.report_type is ReportType.PROGRESS for r in reports):
         # art. 12b ust. 1 – obsługa trwa po terminie końcowego, a raportu jeszcze nie utworzono
         name = "Sprawozdanie z postępu – utwórz"

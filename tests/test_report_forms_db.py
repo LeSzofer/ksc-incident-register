@@ -319,7 +319,8 @@ def test_wydruk_z_oznaczeniem_tajemnicy(web, db, clock, notified):
     assert "Opis incydentu, zakłócenia i szkody" in html  # nagłówek w mianowniku
     assert "art. 12a pkt 1 UKSC: „szczegółowy opis incydentu poważnego" in html  # słowo w słowo
     assert '<h2 class="print-group">Opis i źródło</h2>' in html  # grupa pól
-    assert "Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC" in html
+    # sprawozdanie końcowe: art. 12 ust. 8 mówi o wczesnym ostrzeżeniu i zgłoszeniu – „odpowiednio”
+    assert "Tajemnica prawnie chroniona – art. 12 ust. 8 UKSC stosowany odpowiednio" in html
     assert "Szkic – nieprzekazany" not in html and "data-print" in html  # raz, w pasku
     assert '<p class="print-draft">Szkic – nie przekazano do CSIRT</p>' in html
 

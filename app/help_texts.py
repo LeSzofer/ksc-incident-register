@@ -62,8 +62,8 @@ HELP = {
     "competent_csirt": (
         "Do kogo dziś idą zgłoszenia. Do komunikatu o zdolności CSIRT sektorowego – CSIRT MON, "
         "NASK albo GOV (art. 44 noweli, Dz. U. 2026 poz. 252). Podmioty kluczowe i ważne co do "
-        "zasady – CSIRT NASK (art. 26 ust. 6 lit. j); wyjątki: wojsko – MON, systemy z wykazu "
-        "z art. 6r u.z.k. – GOV."
+        "zasady – CSIRT NASK (art. 26 ust. 6 pkt 1 lit. j); wyjątki: wojsko – MON, "
+        "systemy z wykazu z art. 6r u.z.k. – GOV."
     ),
     "dpo": (
         "Inspektor ochrony danych albo inny punkt kontaktowy – jego dane trafiają do zgłoszenia "
@@ -89,9 +89,11 @@ HELP = {
     ),
     # --- klasyfikacja (art. 11 ust. 4 UKSC) ---
     "classification": (
-        "Rozporządzenie Rady Ministrów określi progi wg tych 4 kryteriów (art. 11 ust. 4 UKSC). "
-        "Do czasu nowych progów – ocena i uzasadnienie należą do Ciebie; stare rozporządzenie "
-        "obowiązuje najdłużej 12 miesięcy od wejścia noweli w życie (art. 32 pkt 1 noweli)."
+        "Progi według tych 4 kryteriów określa rozporządzenie Rady Ministrów "
+        "(art. 11 ust. 4 UKSC). Do wydania nowego obowiązuje rozporządzenie z 31.10.2018 r. "
+        "(Dz. U. poz. 2180) – "
+        "najdłużej 12 miesięcy od wejścia noweli w życie (art. 32 pkt 1 noweli); nie obejmuje "
+        "sektorów dodanych w 2026 r. Ocenę i uzasadnienie wpisuje zespół."
     ),
     "affected_users": (
         "Liczba użytkowników, których dotyczy zakłócenie usługi (art. 11 ust. 4 pkt 1)."
