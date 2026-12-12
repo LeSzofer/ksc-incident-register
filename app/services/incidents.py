@@ -21,7 +21,7 @@ from app.models import (
     StatusTransition,
     User,
 )
-from app.services.deadlines import WARSAW, EntityType, ReportType, to_utc
+from app.services.deadlines import WARSAW, EntityType, ReportType, to_utc, uodo_deadline
 from app.services.incident_workflow import (
     IncidentStatus,
     TransitionKind,
@@ -250,6 +250,13 @@ def mark_submitted(
         report.parent_report_id = max(notices, key=lambda r: r.submitted_at).id
     if by is not None:  # osoba w aplikacji: aktualne dane + kompletność (FR-07, moduł 6b)
         finalize_before_submit(session, report)
+    if report.report_type is ReportType.UODO and incident.breach_found_at is not None:
+        late = moment > uodo_deadline(incident.breach_found_at).due_at
+        if late and not (report.content or {}).get("delay_reasons"):
+            raise ValueError(
+                "Zgłoszenie po 72 godzinach – do zgłoszenia dołącza się wyjaśnienie przyczyn "
+                "opóźnienia (art. 33 ust. 1 RODO); uzupełnij pole i zapisz treść"
+            )
     report.submitted_at = moment
     report.reference_number = reference_number.strip()
     # po zgłoszeniu biegnie miesiąc na sprawozdanie końcowe (art. 11 ust. 1 pkt 4c) – poza art. 12c

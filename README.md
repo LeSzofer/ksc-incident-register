@@ -2,7 +2,7 @@
 
 System rejestracji i obsługi incydentów zgodny z ustawą o krajowym systemie cyberbezpieczeństwa (UKSC) po nowelizacji wdrażającej dyrektywę NIS2. Aplikacja prowadzi rejestr incydentów, pilnuje ustawowych terminów zgłoszeń (24 h / 72 h / sprawozdanie końcowe), śledzi statusy obsługi i generuje raporty z gotowych szablonów.
 
-> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja, raporty do CSIRT, informowanie użytkowników usług, notatki i dziennik zmian. Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
+> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja, raporty do CSIRT, informowanie użytkowników usług, notatki, dziennik zmian oraz tor RODO (zgłoszenie naruszenia do Prezesa UODO). Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
 
 Projekt zaliczeniowy z przedmiotu *Standardy cyberbezpieczeństwa* (forma A – aplikacja).
 Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport końcowy). System zgłaszania incydentów z terminami, statusami i szablonami raportów”.
@@ -36,6 +36,7 @@ Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport koń
 | Sprawozdanie z postępu, gdy obsługa trwa dłużej | art. 12b UKSC |
 | Oznaczanie tajemnic prawnie chronionych | art. 12 ust. 8 UKSC |
 | Informowanie użytkowników usług | art. 11 ust. 2b UKSC |
+| Naruszenie ochrony danych osobowych: zgłoszenie do Prezesa UODO w 72 h, zawiadomienie osób | art. 33 i 34 RODO (rozporządzenie (UE) 2016/679) |
 | Zarządzanie incydentami w SZBI | PN-EN ISO/IEC 27001:2023, zał. A, pkt 5.24–5.28, 6.8 |
 
 Stan prawny: na dzień 9 listopada 2026 r. (tekst ujednolicony UKSC, Dz. U. z 2026 r. poz. 20 z późn. zm.). Szczegóły w [docs/PLAN.md](docs/PLAN.md).

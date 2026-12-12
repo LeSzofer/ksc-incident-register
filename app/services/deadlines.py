@@ -39,6 +39,7 @@ class ReportType(StrEnum):
     PROGRESS = "PROGRESS"  # sprawozdanie z postępu obsługi
     FINAL = "FINAL"  # sprawozdanie końcowe
     SUPPLEMENT = "SUPPLEMENT"  # uzupełnienie (art. 12 ust. 5) – bez osobnego terminu
+    UODO = "UODO"  # zgłoszenie naruszenia ochrony danych osobowych (art. 33 RODO)
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,13 @@ def initial_deadlines(entity_type: EntityType, detected_at: datetime) -> list[De
         Deadline(report_type, detected_utc, detected_utc + timedelta(hours=hours), basis)
         for report_type, hours, basis in _RULES[entity_type]
     ]
+
+
+def uodo_deadline(found_at: datetime) -> Deadline:
+    """Art. 33 ust. 1 RODO: zgłoszenie Prezesowi UODO nie później niż w terminie 72 godzin
+    po stwierdzeniu naruszenia ochrony danych osobowych (godziny, nie dni – bez art. 112 KC)."""
+    found = to_utc(found_at, "Moment stwierdzenia naruszenia")
+    return Deadline(ReportType.UODO, found, found + timedelta(hours=72), "art. 33 ust. 1 RODO")
 
 
 # --- Porcja 1b: sprawozdania ------------------------------------------------------------------

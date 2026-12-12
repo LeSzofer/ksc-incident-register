@@ -28,6 +28,8 @@
     "opieka": "Jesteś teraz opiekunem incydentu.",
     "notatka": "Notatka dodana.",
     "uzytkownicy": "Zapisano informowanie użytkowników usług.",
+    "rodo": "Ocena naruszenia ochrony danych osobowych zapisana.",
+    "rodo-osoby": "Zapisano zawiadomienie osób, których dane dotyczą.",
   } %}
   {% if info in infos %}<p role="status">{{ infos[info] }}</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -251,6 +253,92 @@
   </form>
   {% elif incident.status.value in ("SKLASYFIKOWANY", "OBSLUGA") %}
   <p class="hint">Zmiana oceny: cofnij status do analizy (zakładka Podstawowe), z komentarzem.</p>
+  {% endif %}
+
+  {# tor RODO (decyzje autora 31–33) – niezależny od klasyfikacji UKSC #}
+  {% set bf = breach_form or {} %}
+  {% set judged = incident.personal_data_breach is not none %}
+  <section class="rodo users-notice" aria-labelledby="rodo">
+    <h2 id="rodo">Naruszenie ochrony danych osobowych (RODO)</h2>
+    <p class="hint">Niezależnie od klasyfikacji UKSC. Art. 33 RODO: zgłoszenie Prezesowi UODO nie później niż w 72 godziny po stwierdzeniu naruszenia, chyba że jest mało prawdopodobne, by skutkowało ono ryzykiem naruszenia praw lub wolności osób fizycznych.</p>
+    {% if judged %}
+    <dl class="facts">
+      <dt>Naruszenie</dt><dd>{{ "tak" if incident.personal_data_breach else "nie" }}</dd>
+      {% if incident.personal_data_breach %}
+      <dt>Stwierdzono</dt><dd>{{ incident.breach_found_at | local }}</dd>
+      <dt>Ryzyko</dt><dd>{{ risk_labels[incident.breach_risk] }}</dd>
+      {% endif %}
+      {% if incident.breach_justification %}<dt>Uzasadnienie</dt><dd class="text">{{ incident.breach_justification }}</dd>{% endif %}
+    </dl>
+    {% if uodo_report %}<p><a class="btn btn-accept" href="/incydenty/{{ incident.id }}/raporty/{{ uodo_report.id }}">Zgłoszenie do Prezesa UODO</a></p>{% endif %}
+    {% else %}
+    <p>Nie oceniono. Jeśli incydent dotyczy danych osobowych, oceń naruszenie – od jego stwierdzenia biegnie termin 72 godzin.</p>
+    {% endif %}
+    <details class="users-form"{% if not judged or breach_form %} open{% endif %}>
+      <summary>{{ "Popraw ocenę" if judged else "Oceń" }}</summary>
+      <form method="post" action="/incydenty/{{ incident.id }}/rodo">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% set b = bf.breach or ("tak" if incident.personal_data_breach else "nie" if incident.personal_data_breach == false else ("nie_wiadomo" if judged else "")) %}
+        <fieldset class="choice">
+          <legend>Czy doszło do naruszenia ochrony danych osobowych?</legend>
+          <label><input type="radio" name="breach" value="tak" {{ "checked" if b == "tak" }} required> tak</label>
+          <label><input type="radio" name="breach" value="nie" {{ "checked" if b == "nie" }}> nie</label>
+          <label><input type="radio" name="breach" value="nie_wiadomo" {{ "checked" if b == "nie_wiadomo" }}> jeszcze nie wiadomo</label>
+        </fieldset>
+        <p data-show-if="breach=tak"><label>Moment stwierdzenia naruszenia <input type="datetime-local" name="found_at" value="{{ bf.found_at or breach_found_input }}" max="{{ now_input }}"></label></p>
+        {% set r = bf.risk or (incident.breach_risk.value if incident.breach_risk else "") %}
+        <fieldset class="choice" data-show-if="breach=tak">
+          <legend>Ryzyko naruszenia praw lub wolności osób fizycznych</legend>
+          {% for value, label in risk_labels.items() %}
+          <label><input type="radio" name="risk" value="{{ value.value }}" {{ "checked" if r == value.value }}> {{ label }}</label>
+          {% endfor %}
+        </fieldset>
+        <p><label>Uzasadnienie (wymagane przy mało prawdopodobnym ryzyku – art. 33 ust. 5 RODO)
+          <textarea name="justification" rows="2" maxlength="2000">{{ bf.justification if breach_form else (incident.breach_justification or "") }}</textarea></label></p>
+        <button type="submit" class="btn-accept">Zapisz ocenę</button>
+      </form>
+    </details>
+  </section>
+
+  {% if incident.breach_risk and incident.breach_risk.value == "wysokie" %}
+  {# art. 34 RODO – zadanie z zapisem (decyzja autora nr 33) #}
+  {% set sf = subjects_form or {} %}
+  {% set told = incident.subjects_notice is not none %}
+  <section class="users-notice{% if not told %} notice{% endif %}" aria-labelledby="rodo-osoby">
+    <h2 id="rodo-osoby">Zawiadomienie osób, których dane dotyczą</h2>
+    <p class="hint">Art. 34 RODO: przy wysokim ryzyku administrator bez zbędnej zwłoki zawiadamia osoby, których dane dotyczą – chyba że zachodzi wyjątek z art. 34 ust. 3.</p>
+    {% if told %}
+    <dl class="facts">
+      {% if incident.subjects_notified_at %}<dt>Zawiadomiono</dt><dd>{{ incident.subjects_notified_at | local }}</dd>
+      {% else %}<dt>Wyjątek</dt><dd>art. 34 ust. 3 {{ exemptions[incident.subjects_exemption] }}</dd>{% endif %}
+      <dt>{{ "Jak i o czym" if incident.subjects_notified_at else "Uzasadnienie" }}</dt><dd class="text">{{ incident.subjects_notice }}</dd>
+    </dl>
+    {% else %}
+    <p><strong>Do uzupełnienia:</strong> zapisz, kiedy i jak zawiadomiono osoby, albo wskaż wyjątek.</p>
+    {% endif %}
+    <details class="users-form"{% if not told or subjects_form %} open{% endif %}>
+      <summary>{{ "Popraw" if told else "Uzupełnij" }}</summary>
+      <form method="post" action="/incydenty/{{ incident.id }}/rodo-osoby">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% set n = sf.notified or ("tak" if incident.subjects_notified_at else "nie" if told else "") %}
+        <fieldset class="choice">
+          <legend>Czy zawiadomiono osoby?</legend>
+          <label><input type="radio" name="notified" value="tak" {{ "checked" if n == "tak" }} required> tak</label>
+          <label><input type="radio" name="notified" value="nie" {{ "checked" if n == "nie" }}> nie – stosuje się wyjątek z art. 34 ust. 3</label>
+        </fieldset>
+        <p data-show-if="notified=tak"><label>Kiedy zawiadomiono <input type="datetime-local" name="notified_at" value="{{ sf.notified_at or subjects_at_input }}" max="{{ now_input }}"></label></p>
+        {% set e = sf.exemption or (incident.subjects_exemption or "") %}
+        <p data-show-if="notified=nie"><label>Wyjątek
+          <select name="exemption">
+            <option value="">– wybierz –</option>
+            {% for key, label in exemptions.items() %}<option value="{{ key }}" {{ "selected" if e == key }}>{{ label }}</option>{% endfor %}
+          </select></label></p>
+        <p><label>Jak i o czym zawiadomiono – albo uzasadnienie wyjątku
+          <textarea name="note" rows="3" maxlength="2000" required>{{ sf.note if subjects_form else (incident.subjects_notice or "") }}</textarea></label></p>
+        <button type="submit" class="btn-accept">Zapisz</button>
+      </form>
+    </details>
+  </section>
   {% endif %}
 
   {% elif tab == "raporty" %}

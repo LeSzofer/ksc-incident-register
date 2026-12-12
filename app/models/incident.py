@@ -10,6 +10,7 @@ from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models import Base
+from app.services.breach import BreachRisk
 from app.services.incident_workflow import IncidentStatus
 from app.services.notes import NoteKind
 
@@ -66,6 +67,18 @@ class Incident(Base):
     users_adverse_impact: Mapped[bool | None]
     users_informed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     users_notice: Mapped[str | None] = mapped_column(Text)  # jak poinformowano albo uzasadnienie
+
+    # tor RODO (decyzje autora 31–33): naruszenie ochrony danych osobowych – None = nie wiadomo
+    personal_data_breach: Mapped[bool | None]
+    breach_found_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 72 h
+    breach_risk: Mapped[BreachRisk | None] = mapped_column(
+        Enum(BreachRisk, native_enum=False, create_constraint=True, name="breach_risk")
+    )
+    breach_justification: Mapped[str | None] = mapped_column(Text)
+    # art. 34 RODO – zawiadomienie osób albo wyjątek z ust. 3 (lit. a, b, c)
+    subjects_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    subjects_exemption: Mapped[str | None] = mapped_column(String(1))
+    subjects_notice: Mapped[str | None] = mapped_column(Text)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

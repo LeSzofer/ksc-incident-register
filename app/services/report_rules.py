@@ -76,6 +76,20 @@ def can_submit(
     state = _state(reports, report_type)
     problems: list[str] = []
 
+    if report_type is ReportType.UODO:  # tor RODO – niezależny od statusu i klasyfikacji UKSC
+        if state is not None and state.not_applicable:
+            raise ReportRuleError(
+                ["Zgłoszenie do Prezesa UODO nie jest wymagane – zmień ocenę naruszenia"]
+            )
+        if state is not None and state.submitted:
+            raise ReportRuleError(
+                [
+                    "Zgłoszenie do Prezesa UODO zostało już przekazane – dalsze informacje "
+                    "przekazuje się sukcesywnie (art. 33 ust. 4 RODO)"
+                ]
+            )
+        return
+
     if report_type is ReportType.SUPPLEMENT:
         if not _any_notice_submitted(reports):
             raise ReportRuleError(
@@ -149,8 +163,10 @@ def transition_effects(
 
     def _drop_unsent() -> TransitionEffects:
         return TransitionEffects(
-            mark_not_applicable={
-                r.report_type for r in reports if not r.submitted and not r.not_applicable
+            mark_not_applicable={  # zgłoszenie do UODO (RODO) nie zależy od statusu UKSC
+                r.report_type
+                for r in reports
+                if not r.submitted and not r.not_applicable and r.report_type is not ReportType.UODO
             },
             supplement_required=_any_notice_submitted(reports),
         )

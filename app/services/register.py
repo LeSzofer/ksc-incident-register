@@ -27,6 +27,7 @@ from app.services.deadlines import (
     initial_deadlines,
     interim_report_deadline,
     reports_after_notification,
+    uodo_deadline,
 )
 from app.services.incident_workflow import IncidentStatus
 
@@ -37,6 +38,7 @@ REPORT_NAMES = {
     ReportType.PROGRESS: "Sprawozdanie z postępu",
     ReportType.FINAL: "Sprawozdanie końcowe",
     ReportType.SUPPLEMENT: "Uzupełnienie",
+    ReportType.UODO: "Zgłoszenie do Prezesa UODO",
 }
 
 
@@ -103,6 +105,8 @@ def _deadlines(
     entity_type: EntityType, incident: Incident, reports: list[Report], now: datetime
 ) -> dict[ReportType, Deadline]:
     deadlines = {d.report_type: d for d in initial_deadlines(entity_type, incident.detected_at)}
+    if incident.breach_found_at is not None:  # tor RODO – niezależny od klasyfikacji UKSC
+        deadlines[ReportType.UODO] = uodo_deadline(incident.breach_found_at)
     notification = next(
         (r for r in reports if r.report_type is ReportType.NOTIFICATION and r.submitted_at), None
     )
@@ -234,12 +238,17 @@ def next_deadline(
     """
     if entity_type is None:
         return None
+    tentative = []
     if _not_classified_yet(incident):
         first = min(initial_deadlines(entity_type, incident.detected_at), key=lambda d: d.due_at)
         name = f"Klasyfikacja – ew. {REPORT_NAMES[first.report_type].lower()}"
         status = deadline_status(first, now)
-        return NextDeadline(name, first.due_at, status, tentative=True, basis=first.legal_basis)
-    candidates = [
+        tentative.append(
+            NextDeadline(name, first.due_at, status, tentative=True, basis=first.legal_basis)
+        )
+        # przed klasyfikacją raporty CSIRT jeszcze nie istnieją – zostaje tylko zgłoszenie UODO
+        reports = [r for r in reports if r.report_type is ReportType.UODO]
+    candidates = tentative + [
         NextDeadline(
             item.name,
             item.deadline.due_at,
