@@ -55,6 +55,10 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - notatki do incydentu (wysłane do CSIRT, zbieranie informacji, wewnętrzna / przekazanie sprawy) – bez edycji i usuwania,
   - dziennik zmian dla całej aplikacji: Kierownik – obsługa incydentów i dane o firmie, Administrator – konta, logowania i dane o firmie; filtr rodzaju, strony po 50 wpisów,
   - lista „Incydenty według terminu” pełni rolę pulpitu terminów (FR-09).
+- Tor RODO – naruszenie ochrony danych osobowych (niezależnie od klasyfikacji UKSC):
+  - ocena w zakładce Analiza: naruszenie tak / nie / jeszcze nie wiadomo, moment stwierdzenia, ryzyko dla praw lub wolności osób; przy mało prawdopodobnym ryzyku – uzasadnienie (art. 33 ust. 1 i 5 RODO),
+  - zgłoszenie do Prezesa UODO z terminem 72 godzin od stwierdzenia na pasku terminu i liście, pola z art. 33 ust. 3 lit. a–d (dane inspektora ochrony danych z profilu), wymagane przyczyny opóźnienia po terminie, wydruk,
+  - zawiadomienie osób przy wysokim ryzyku albo wyjątek z art. 34 ust. 3 RODO.
 
 ### Changed
 - Zmiana statusu, klasyfikacja, edycja i przejęcie opieki blokują wiersz incydentu – równoczesne zmiany nie przechodzą obie.

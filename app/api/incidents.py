@@ -28,7 +28,8 @@ from app.models import (
     User,
     UserSession,
 )
-from app.services.deadlines import local_to_utc
+from app.services.breach import EXEMPTIONS, RISK_LABELS, record_breach, record_subjects_notice
+from app.services.deadlines import ReportType, local_to_utc
 from app.services.display import history_rows, people_names, person_ids
 from app.services.incident_workflow import IncidentStatus, TransitionRequest, allowed_transitions
 from app.services.incidents import (
@@ -185,6 +186,18 @@ def _detail(request, db, session, now, incident, tab, *, status_code=200, **extr
         "submitted_any": any(r.report_type in CSIRT_NOTICES and r.submitted_at for r in reports),
         "now": now,
         "note_kinds": NOTE_KINDS,
+        "risk_labels": RISK_LABELS,
+        "breach_found_input": _now_input(incident.breach_found_at)
+        if incident.breach_found_at
+        else "",
+        "subjects_at_input": (
+            _now_input(incident.subjects_notified_at) if incident.subjects_notified_at else ""
+        ),
+        "exemptions": EXEMPTIONS,
+        "uodo_report": next(
+            (r for r in reports if r.report_type is ReportType.UODO and not r.not_applicable),
+            None,
+        ),
         # przypomnienie, gdzie szukać progów – wg sektora z „Danych o firmie” (bez ściągi)
         "thresholds": thresholds_pointer(entity.sector if entity else None),
         "now_input": _now_input(now),
@@ -660,6 +673,95 @@ def users_notice_submit(
         )
     db.commit()
     return _back(incident, "podstawowe", "uzytkownicy")
+
+
+# --- tor RODO: naruszenie ochrony danych osobowych (decyzje autora 31–33) ---------------------
+
+
+@router.post("/{incident_id}/rodo", dependencies=[Depends(check_csrf)])
+def breach_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    breach: Annotated[str, Form()] = "",
+    found_at: Annotated[str, Form()] = "",
+    risk: Annotated[str, Form()] = "",
+    justification: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id, lock=True)
+    form = {"breach": breach, "found_at": found_at, "risk": risk, "justification": justification}
+    try:
+        record_breach(
+            db,
+            incident,
+            breach=breach,
+            found_at=_local_input(found_at, "Moment stwierdzenia naruszenia"),
+            risk=risk,
+            justification=justification,
+            now=now,
+        )
+    except ValueError as error:
+        db.rollback()
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            _incident(db, incident_id),
+            "analiza",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            breach_form=form,
+        )
+    db.commit()
+    return _back(incident, "analiza", "rodo")
+
+
+@router.post("/{incident_id}/rodo-osoby", dependencies=[Depends(check_csrf)])
+def subjects_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    notified: Annotated[str, Form()] = "",
+    exemption: Annotated[str, Form()] = "",
+    notified_at: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+):
+    incident = _incident(db, incident_id, lock=True)
+    form = {"notified": notified, "exemption": exemption, "notified_at": notified_at, "note": note}
+    try:
+        if notified not in ("tak", "nie"):
+            raise ValueError(
+                "Wybierz: zawiadomiono osoby albo stosuje się wyjątek z art. 34 ust. 3"
+            )
+        record_subjects_notice(
+            db,
+            incident,
+            notified=notified == "tak",
+            exemption=exemption,
+            notified_at=_local_input(notified_at, "Moment zawiadomienia"),
+            note=note,
+            now=now,
+        )
+    except ValueError as error:
+        db.rollback()
+        return _detail(
+            request,
+            db,
+            session,
+            now,
+            _incident(db, incident_id),
+            "analiza",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            error=str(error),
+            subjects_form=form,
+        )
+    db.commit()
+    return _back(incident, "analiza", "rodo-osoby")
 
 
 # --- treść raportu (moduł 6b – pola wg ustawy) --------------------------------------------------

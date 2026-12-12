@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 
 from app.config import get_settings
+from app.services.breach import RISK_LABELS, BreachRisk
 from app.services.deadlines import ReportType
 from app.services.incident_workflow import IncidentStatus
 from app.services.notes import NOTE_KINDS, NoteKind
@@ -35,6 +36,13 @@ FIELD_LABELS = {
     "users_adverse_impact": "niekorzystny wpływ na usługi (art. 11 ust. 2b)",
     "users_informed_at": "poinformowano użytkowników",
     "users_notice": "informowanie użytkowników – opis",
+    "personal_data_breach": "naruszenie ochrony danych osobowych",
+    "breach_found_at": "stwierdzono naruszenie",
+    "breach_risk": "ryzyko (RODO)",
+    "breach_justification": "uzasadnienie oceny (RODO)",
+    "subjects_notified_at": "zawiadomiono osoby",
+    "subjects_exemption": "wyjątek z art. 34 ust. 3 RODO",
+    "subjects_notice": "zawiadomienie osób – opis",
     "kind": "rodzaj",
     "text": "treść",
     "author_id": "autor",
@@ -131,6 +139,8 @@ def audit_value(value) -> str:
             return REPORT_NAMES[ReportType(value)]
         if value in {k.value for k in NoteKind}:
             return NOTE_KINDS[NoteKind(value)]
+        if value in {k.value for k in BreachRisk}:
+            return RISK_LABELS[BreachRisk(value)]
         if len(value) >= 19 and value[4] == "-" and "T" in value:
             try:
                 return local_time(datetime.fromisoformat(value))
