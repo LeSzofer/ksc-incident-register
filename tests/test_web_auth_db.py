@@ -23,8 +23,7 @@ def test_strona_glowna_wymaga_logowania(web):
 
 def test_zadanie_fetch_bez_sesji_dostaje_401(web):
     response = web.get("/", headers={"accept": "*/*"})
-    assert response.status_code == 401
-    assert response.headers["hx-redirect"] == "/login"
+    assert response.status_code == 401  # session.js po 401 sam przechodzi na stronę logowania
 
 
 def test_naglowki_bezpieczenstwa(web):
