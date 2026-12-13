@@ -59,6 +59,8 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - ocena w zakładce Analiza: naruszenie tak / nie / jeszcze nie wiadomo, moment stwierdzenia, ryzyko dla praw lub wolności osób; przy mało prawdopodobnym ryzyku – uzasadnienie (art. 33 ust. 1 i 5 RODO),
   - zgłoszenie do Prezesa UODO z terminem 72 godzin od stwierdzenia na pasku terminu i liście, pola z art. 33 ust. 3 lit. a–d (dane inspektora ochrony danych z profilu), wymagane przyczyny opóźnienia po terminie, wydruk,
   - zawiadomienie osób przy wysokim ryzyku albo wyjątek z art. 34 ust. 3 RODO.
+- Katalog `testdata/` z fikcyjnymi danymi demonstracyjnymi (`demo.json`); `python -m app.demo` zakłada konta z hasłami jednorazowymi (wypisywanymi raz, zmiana przy pierwszym logowaniu) i pokazuje także tor RODO.
+- Dokumentacja techniczna `docs/dokumentacja.pdf`, 64 zrzuty ekranu (`docs/zrzuty/`), przykładowy wydruk zgłoszenia, wynik pip-audit (`docs/pip-audit.txt`).
 
 ### Changed
 - Zmiana statusu, klasyfikacja, edycja i przejęcie opieki blokują wiersz incydentu – równoczesne zmiany nie przechodzą obie.
@@ -67,6 +69,7 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Wydruk do PDF z przeglądarki zamiast generowania PDF na serwerze (decyzja autora).
 - Sprawozdanie końcowe przekazuje się po zamknięciu incydentu; gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b).
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
+- pytest 9.2.0 (pip-audit: PYSEC-2026-1845 w 8.4.2).
 
 ### Fixed
 - Brakujące pliki konfiguracji i położenie `alembic.ini` w katalogu głównym.

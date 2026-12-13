@@ -2,7 +2,7 @@
 
 System rejestracji i obsługi incydentów zgodny z ustawą o krajowym systemie cyberbezpieczeństwa (UKSC) po nowelizacji wdrażającej dyrektywę NIS2. Aplikacja prowadzi rejestr incydentów, pilnuje ustawowych terminów zgłoszeń (24 h / 72 h / sprawozdanie końcowe), śledzi statusy obsługi i generuje raporty z gotowych szablonów.
 
-> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja, raporty do CSIRT, informowanie użytkowników usług, notatki, dziennik zmian oraz tor RODO (zgłoszenie naruszenia do Prezesa UODO). Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md).
+> **Status:** projekt w trakcie realizacji – działa rejestr, obsługa, klasyfikacja, raporty do CSIRT, informowanie użytkowników usług, notatki, dziennik zmian oraz tor RODO (zgłoszenie naruszenia do Prezesa UODO). Postęp prac: [CHANGELOG.md](CHANGELOG.md), [plan projektu](docs/PLAN.md). Dokumentacja techniczna: [docs/dokumentacja.pdf](docs/dokumentacja.pdf), zrzuty ekranu: [docs/zrzuty/](docs/zrzuty/README.md), skan zależności: [docs/pip-audit.txt](docs/pip-audit.txt).
 
 Projekt zaliczeniowy z przedmiotu *Standardy cyberbezpieczeństwa* (forma A – aplikacja).
 Temat: „Rejestr i obsługa incydentów zgodna z KSC (24 h / 72 h / raport końcowy). System zgłaszania incydentów z terminami, statusami i szablonami raportów”.
@@ -76,9 +76,11 @@ Po pierwszym uruchomieniu – **jedno z dwóch**:
 # czysta instalacja: pierwsze konto Administratora (hasło min. 15 znaków, w tym znak specjalny)
 docker compose exec app python -m app.admin
 
-# albo dane demonstracyjne (fikcyjna EnergoSieć Testowa) – tylko do pustej bazy
+# albo dane demonstracyjne (fikcyjna EnergoSieć Testowa, testdata/demo.json) – tylko do pustej bazy
 docker compose exec app python -m app.demo
 ```
+
+Dane demonstracyjne zakładają konta `admin`, `kierownik` i `pracownik` z **hasłami jednorazowymi** wypisanymi raz w terminalu; przy pierwszym logowaniu każde konto ustawia własne hasło, a Kierownik – PIN.
 
 Potem logowanie na `http://localhost:8000/login`. Sesja wygasa po 1 h bez działania (z 5 min na potwierdzenie „Czy nadal pracujesz?”); konto z hasłem od Administratora najpierw zmienia hasło.
 
@@ -101,7 +103,7 @@ docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" ksc_test'
 
 ## Dane testowe
 
-Repozytorium zawiera wyłącznie **fikcyjne** dane – w testach (`tests/`) i w danych demonstracyjnych (`python -m app.demo`). Aplikacja nie przetwarza rzeczywistych danych osobowych.
+Repozytorium zawiera wyłącznie **fikcyjne** dane – w testach (`tests/`) i w danych demonstracyjnych (katalog `testdata/`, ładowane przez `python -m app.demo`). Aplikacja nie przetwarza rzeczywistych danych osobowych.
 
 ## Struktura repozytorium
 
@@ -115,7 +117,8 @@ Repozytorium zawiera wyłącznie **fikcyjne** dane – w testach (`tests/`) i w 
 │   └── static/   #   CSS i JavaScript
 ├── alembic/      # migracje bazy danych
 ├── tests/        # testy automatyczne
-├── docs/         # dokumentacja i plan projektu
+├── testdata/     # fikcyjne dane demonstracyjne (demo.json)
+├── docs/         # dokumentacja techniczna (PDF), plan, zrzuty ekranu, wynik pip-audit
 └── docker-compose.yml
 ```
 

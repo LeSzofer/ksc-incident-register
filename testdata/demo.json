@@ -1,0 +1,153 @@
+{
+  "_opis": "Dane demonstracyjne – wyłącznie fikcyjne (domeny .example, NIP/REGON testowe). Momenty w godzinach przed chwilą ładowania (h_temu), żeby zawsze był termin przekroczony i termin w toku. Ładowanie: python -m app.demo (tylko do pustej bazy).",
+  "podmiot": {
+    "name": "EnergoSieć Testowa sp. z o.o.",
+    "address": "ul. Przykładowa 1, 00-001 Warszawa",
+    "nip": "1234563218",
+    "regon": "123456785",
+    "registry_number": "0000123456",
+    "entity_type": "KLUCZOWY",
+    "annex": 1,
+    "sector": "Energia",
+    "subsector": "Energia elektryczna",
+    "entity_kind": "Operator systemu dystrybucyjnego energii elektrycznej",
+    "size_category": "DUZA",
+    "is_critical_entity": true,
+    "competent_csirt": "CSIRT sektorowy – energia",
+    "email": "cyber@energosiec.example",
+    "phone": "+48 22 000 00 00",
+    "dpo_name": "Inspektor Ochrony Danych",
+    "dpo_email": "iod@energosiec.example"
+  },
+  "uzytkownicy": [
+    {
+      "login": "admin",
+      "role": "ADMIN",
+      "first_name": "Adam",
+      "last_name": "Administrator",
+      "phone": "+48 22 000 00 10",
+      "zweryfikowany": false
+    },
+    {
+      "login": "kierownik",
+      "role": "KIEROWNIK",
+      "first_name": "Katarzyna",
+      "last_name": "Kierownik",
+      "phone": "+48 22 000 00 11",
+      "zweryfikowany": true
+    },
+    {
+      "login": "pracownik",
+      "role": "PRACOWNIK",
+      "first_name": "Piotr",
+      "last_name": "Pracownik",
+      "phone": "+48 22 000 00 12",
+      "zweryfikowany": true
+    }
+  ],
+  "incydenty": [
+    {
+      "_pokazuje": "poważny rozpoznany po 72 h – terminy przekroczone",
+      "title": "Rekonesans w sieci OT i modyfikacja logiki sterownika PLC w GPZ",
+      "description": "SIEM wykrył skanowanie z zainfekowanego urządzenia; po 3 dobach wykryto zmianę logiki PLC w głównym punkcie zasilającym.",
+      "wykryto_h_temu": 96,
+      "opiekun": "pracownik",
+      "kroki": [
+        {
+          "status": "ANALIZA",
+          "h_temu": 95
+        },
+        {
+          "klasyfikacja": {
+            "is_serious": true,
+            "justification": "Ingerencja w sterowanie siecią dystrybucyjną – ryzyko przerw w dostawach",
+            "geographic_scope": "GPZ Testowo i zasilane z niego stacje"
+          },
+          "h_temu": 20
+        },
+        {
+          "status": "OBSLUGA",
+          "h_temu": 19
+        }
+      ]
+    },
+    {
+      "_pokazuje": "wczesne ostrzeżenie przekazane, zgłoszenie w toku",
+      "title": "Ransomware na serwerze SCADA",
+      "description": "Zaszyfrowane pliki na serwerze nadzoru; sterowanie przejęte ręcznie.",
+      "wykryto_h_temu": 10,
+      "wystapilo_h_temu": 11,
+      "opiekun": "pracownik",
+      "kroki": [
+        {
+          "status": "ANALIZA",
+          "h_temu": 9.5
+        },
+        {
+          "klasyfikacja": {
+            "is_serious": true,
+            "justification": "Utrata nadzoru nad siecią – ok. 20 000 odbiorców",
+            "affected_users": 20000,
+            "impact_duration_minutes": 240
+          },
+          "h_temu": 9
+        },
+        {
+          "przekazano": "EARLY_WARNING",
+          "nr": "DEMO/2026/0001",
+          "h_temu": 8,
+          "tresc": {
+            "reporter": "pracownik",
+            "contact": "kierownik",
+            "duration": "trwa – od ok. 1 godziny",
+            "unlawful": "tak",
+            "other_states": "nie"
+          }
+        },
+        {
+          "status": "OBSLUGA",
+          "h_temu": 7
+        }
+      ]
+    },
+    {
+      "_pokazuje": "fałszywy alarm – odrzucony",
+      "title": "Alarm z zasilacza UPS w stacji GPZ",
+      "wykryto_h_temu": 48,
+      "kroki": [
+        {
+          "status": "ODRZUCONY",
+          "powod": "Planowany test zasilania awaryjnego",
+          "h_temu": 47
+        }
+      ]
+    },
+    {
+      "_pokazuje": "incydent niepoważny wg UKSC, ale naruszenie RODO – zgłoszenie do Prezesa UODO w toku (72 h)",
+      "title": "Nieuprawniony dostęp do bazy klientów portalu eBOK",
+      "description": "Logowania z nietypowych adresów na konto serwisowe portalu; pobrano plik z danymi kontaktowymi fikcyjnych klientów.",
+      "wykryto_h_temu": 30,
+      "wystapilo_h_temu": 34,
+      "kroki": [
+        {
+          "status": "ANALIZA",
+          "h_temu": 29
+        },
+        {
+          "klasyfikacja": {
+            "is_serious": false,
+            "justification": "Brak wpływu na dostawy energii; usługa eBOK nie jest usługą kluczową – progi rozporządzenia nie są przekroczone"
+          },
+          "h_temu": 27
+        },
+        {
+          "naruszenie": {
+            "risk": "ryzyko",
+            "justification": "Dane kontaktowe ok. 1 200 klientów; brak danych szczególnych kategorii"
+          },
+          "h_temu": 26
+        }
+      ]
+    }
+  ]
+}

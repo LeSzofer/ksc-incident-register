@@ -16,6 +16,7 @@ RUN pip install -r requirements.txt
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY testdata ./testdata
 
 # Aplikacja nie działa jako root
 RUN useradd --system --uid 10001 --no-create-home appuser
