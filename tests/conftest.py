@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 if not Path(".env").exists():
     os.environ.setdefault("POSTGRES_PASSWORD", "test-only-password")
 # testy nigdy nie pracują na bazie roboczej
+os.environ["ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"  # testserver – klient testowy
 os.environ["POSTGRES_DB"] = os.environ.get("TEST_POSTGRES_DB", "ksc_test")
 
 from alembic import command  # noqa: E402

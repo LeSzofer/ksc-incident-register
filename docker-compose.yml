@@ -5,6 +5,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ksc}
       POSTGRES_USER: ${POSTGRES_USER:-ksc}
@@ -22,6 +24,14 @@ services:
   app:
     build: .
     restart: unless-stopped
+    # aplikacja niczego nie zapisuje na dysku i nie potrzebuje uprawnień systemowych
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file: .env
     environment:
       # wewnątrz sieci Compose baza jest pod nazwą usługi

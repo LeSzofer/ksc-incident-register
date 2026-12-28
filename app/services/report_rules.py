@@ -95,7 +95,7 @@ def can_submit(
             raise ReportRuleError(
                 [
                     "Uzupełnienie dotyczy przekazanego wcześniej wczesnego ostrzeżenia lub "
-                    "zgłoszenia (art. 12 ust. 5 UKSC)"
+                    "zgłoszenia (art. 12 ust. 5 i 7 UKSC)"
                 ]
             )
         return

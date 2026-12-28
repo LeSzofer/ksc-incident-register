@@ -16,6 +16,7 @@ from app.api.deps import check_csrf, current_session, get_now, render, require_r
 from app.db import get_db
 from app.models import Entity, Role, User, UserSession
 from app.services.auth import reset_password
+from app.services.sessions import end_user_sessions
 from app.services.users import create_user, reset_pin, save_entity_basics, set_active, update_user
 
 router = APIRouter(
@@ -128,6 +129,8 @@ def edit_user_submit(
 def reset_password_submit(request: Request, db: Db, session: Sess, user_id: int):
     user = _get_user(db, user_id)
     password = reset_password(db, user)
+    if user.id != session.user_id:  # np. po przejęciu konta – stara sesja nie może działać dalej
+        end_user_sessions(db, user)
     db.commit()
     return render(request, "admin/password_once.html", session, shown_for=user, password=password)
 

@@ -98,7 +98,10 @@ def _local_input(value: str, name: str) -> datetime | None:
         raise ValueError(f"{name}: nieprawidłowa data i godzina") from None
     # shortcut: godzina dwuznaczna (zmiana czasu w październiku) jest odrzucana z komunikatem;
     # wybór „letni / zimowy” w formularzu dodać, gdyby był potrzebny
-    return local_to_utc(local)
+    try:
+        return local_to_utc(local)
+    except OverflowError:  # rok 1 – po przeliczeniu na UTC poza zakresem dat
+        raise ValueError(f"{name}: nieprawidłowa data i godzina") from None
 
 
 def _now_input(now: datetime) -> str:
@@ -354,8 +357,10 @@ def status_submit(
 def _optional_int(value: str, name: str) -> int | None:
     if not value.strip():
         return None
-    if not value.strip().isdigit():
+    if not value.strip().isdecimal():
         raise ValueError(f"{name}: podaj liczbę całkowitą (bez spacji i znaków)")
+    if len(value.strip()) > 9:  # kolumna INTEGER – do ok. 2 mld
+        raise ValueError(f"{name}: zbyt duża liczba")
     return int(value)
 
 
@@ -424,7 +429,7 @@ def submitted_submit(
     reference_number: Annotated[str, Form()] = "",
     confirm: Annotated[str, Form()] = "",
 ):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)  # najpierw incydent, potem raport
     report = _report_of(db, incident, report_id, lock=True)
     try:
         moment = _local_input(submitted_at, "Moment przekazania")
@@ -532,7 +537,7 @@ def edit_submit(
     form = {"title": title, "description": description, "detected_at": detected_at}
     form |= {"occurred_at": occurred_at, "reason": reason}
     try:
-        if owner_id and not owner_id.isdigit():
+        if owner_id and not owner_id.isdecimal():
             raise ValueError("Nieprawidłowy opiekun")
         form["owner_id"] = int(owner_id) if owner_id else incident.owner_id
         detected = _local_input(detected_at, "Moment wykrycia")
@@ -851,13 +856,24 @@ def report_page(
     return _report_page(request, db, session, now, incident, report, info=info)
 
 
+async def _form_data(request: Request) -> dict[str, str]:
+    """Pola formularza raportu (różne dla typów). Osobno, żeby sam zapis – z czekaniem na blokadę
+    w bazie – szedł w wątku roboczym i nie wstrzymywał innych żądań."""
+    return {k: str(v) for k, v in (await request.form()).items()}
+
+
 @router.post("/{incident_id}/raporty/{report_id}", dependencies=[Depends(check_csrf)])
-async def report_submit(
-    request: Request, db: Db, session: Sess, now: Now, incident_id: int, report_id: int
+def report_submit(
+    request: Request,
+    db: Db,
+    session: Sess,
+    now: Now,
+    incident_id: int,
+    report_id: int,
+    data: Annotated[dict[str, str], Depends(_form_data)],
 ):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)  # najpierw incydent, potem raport
     report = _report_of(db, incident, report_id, lock=True)
-    data = {k: str(v) for k, v in (await request.form()).items()}
     try:
         save_content(db, report, by=session.user, data=data)
     except (ValueError, PermissionError) as error:
@@ -896,7 +912,7 @@ def interim_request_submit(
     due_at: Annotated[str, Form()],
     scope: Annotated[str, Form()] = "",
 ):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)
     try:
         requested, due = _local_input(requested_at, "Wpływ wniosku"), _local_input(due_at, "Termin")
         if requested is None or due is None:
@@ -926,7 +942,7 @@ def interim_request_submit(
 
 @router.post("/{incident_id}/sprawozdanie-z-postepu", dependencies=[Depends(check_csrf)])
 def progress_submit(request: Request, db: Db, session: Sess, now: Now, incident_id: int):
-    incident = _incident(db, incident_id)
+    incident = _incident(db, incident_id, lock=True)
     try:
         report = add_progress_report(db, incident, by=session.user)
     except (ValueError, PermissionError) as error:

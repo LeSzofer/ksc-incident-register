@@ -53,6 +53,7 @@ def set_pin(db: Session, user: User, pin: str) -> None:
 def check_pin(db: Session, user: User, pin: str) -> None:
     """Sprawdza PIN Kierownika; liczy błędne próby, po 5 blokuje PIN."""
     _require_manager(user)
+    db.refresh(user, with_for_update=True)  # próby wysłane naraz liczą się po kolei
     if user.pin_hash is None:
         raise PinError("Najpierw ustaw PIN")
     if user.pin_failed_attempts >= MAX_PIN_ATTEMPTS:

@@ -73,7 +73,7 @@ pydantic-settings==2.16.4
     # via ksc-incident-register (pyproject.toml)
 pygments==2.21.0
     # via pytest
-pytest==8.4.2
+pytest==9.2.0
     # via ksc-incident-register (pyproject.toml)
 python-dotenv==1.2.4
     # via pydantic-settings

@@ -129,6 +129,12 @@ def set_cookie(response: Response, name: str, value: str) -> None:
     response.set_cookie(name, value, httponly=True, secure=secure, samesite="lax")
 
 
+def delete_cookie(response: Response, name: str) -> None:
+    """Te same atrybuty co w set_cookie – inaczej przeglądarka może zostawić ciasteczko Secure."""
+    secure = get_settings().session_cookie_secure
+    response.delete_cookie(name, httponly=True, secure=secure, samesite="lax")
+
+
 def render(
     request: Request,
     name: str,

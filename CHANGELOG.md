@@ -59,6 +59,8 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
   - ocena w zakładce Analiza: naruszenie tak / nie / jeszcze nie wiadomo, moment stwierdzenia, ryzyko dla praw lub wolności osób; przy mało prawdopodobnym ryzyku – uzasadnienie (art. 33 ust. 1 i 5 RODO),
   - zgłoszenie do Prezesa UODO z terminem 72 godzin od stwierdzenia na pasku terminu i liście, pola z art. 33 ust. 3 lit. a–d (dane inspektora ochrony danych z profilu), wymagane przyczyny opóźnienia po terminie, wydruk,
   - zawiadomienie osób przy wysokim ryzyku albo wyjątek z art. 34 ust. 3 RODO.
+- Katalog `testdata/` z fikcyjnymi danymi demonstracyjnymi (`demo.json`); `python -m app.demo` zakłada konta z hasłami jednorazowymi (wypisywanymi raz, zmiana przy pierwszym logowaniu) i pokazuje także tor RODO.
+- Dokumentacja techniczna `docs/dokumentacja.pdf`, 64 zrzuty ekranu (`docs/zrzuty/`), przykładowy wydruk zgłoszenia, wynik pip-audit (`docs/pip-audit.txt`).
 
 ### Changed
 - Zmiana statusu, klasyfikacja, edycja i przejęcie opieki blokują wiersz incydentu – równoczesne zmiany nie przechodzą obie.
@@ -67,6 +69,7 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Wydruk do PDF z przeglądarki zamiast generowania PDF na serwerze (decyzja autora).
 - Sprawozdanie końcowe przekazuje się po zamknięciu incydentu; gdy obsługa trwa w terminie – sprawozdanie z postępu (art. 12b).
 - Aplikacja uniwersalna: jedna instalacja = jeden podmiot, czysta instalacja zawiera tylko konto administratora; role Administrator / Kierownik / Pracownik, weryfikacja użytkowników PIN-em kierownika, notatki do zgłoszeń, dane demonstracyjne ładowane osobno (docs/PLAN.md: FR-02, FR-13, FR-16–FR-19).
+- pytest 9.2.0 (pip-audit: PYSEC-2026-1845 w 8.4.2).
 
 ### Fixed
 - Brakujące pliki konfiguracji i położenie `alembic.ini` w katalogu głównym.
@@ -77,6 +80,16 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersj
 - Daty w obsłudze incydentu nie mogą być wcześniejsze niż wykrycie; cała ostatnia sekunda dnia terminu miesięcznego jest w terminie.
 - Za długi tekst i sektor spoza właściwego załącznika dają czytelny błąd zamiast awarii bazy; ograniczenie bazy: załącznik 1 albo 2.
 - Limit czasu połączenia z bazą (5 s).
+
+### Security
+- Równoczesne próby logowania i PIN-u liczą się po kolei – wcześniej wysłane naraz omijały limit 5 prób.
+- Reset hasła przez Administratora kończy otwartą sesję użytkownika.
+- Dziennik zmian: wyzwalacz w bazie odrzuca UPDATE, DELETE i TRUNCATE także z zapytań SQL.
+- Limit wielkości żądania (2 MB), najwyżej 4 równoczesne sprawdzenia hasła, odmowa dla obcych nazw hosta (`ALLOWED_HOSTS`).
+- Znak NUL, liczby spoza zakresu, brakujące pola i nieprzewidziane błędy dają stronę z komunikatem i nagłówkami bezpieczeństwa.
+- Dwaj Administratorzy (albo Kierownicy) nie mogą dezaktywować się nawzajem w tej samej chwili; zapis i przekazanie raportu blokują najpierw incydent – bez zakleszczeń ze zmianą statusu.
+- Usuwane ciasteczka mają te same atrybuty co ustawiane; dodatkowe nagłówki (Permissions-Policy, Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy).
+- Kontener aplikacji: system plików tylko do odczytu, bez uprawnień systemowych (`cap_drop: ALL`, `no-new-privileges`).
 
 ### Build
 - Zależności w zablokowanych wersjach: `requirements.txt` (aplikacja, Docker) i `requirements-dev.txt` (testy, CI).

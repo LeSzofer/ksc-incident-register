@@ -727,7 +727,7 @@ def save_content(db: Session, report: Report, *, by: User, data: dict[str, str])
         raw = (data.get(field.key) or "").strip()
         if field.kind == "person":
             if raw:
-                if not raw.isdigit() or int(raw) not in people:
+                if not raw.isdecimal() or int(raw) not in people:
                     raise ValueError("Wybierz osobę zweryfikowaną przez Kierownika (FR-17)")
                 content[field.key] = {"user_id": int(raw)}
         elif field.kind == "choice":
