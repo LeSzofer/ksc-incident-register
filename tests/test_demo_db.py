@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from app.demo import load_demo
 from app.models import Incident, Report, User
+from app.services.auth import authenticate
+from app.services.breach import BreachRisk
 from app.services.deadlines import (
     DeadlineStatus,
     EntityType,
@@ -32,8 +34,8 @@ def _status(db, incident: Incident, report_type: ReportType) -> DeadlineStatus:
 
 
 def test_dane_demonstracyjne(db):
-    load_demo(db, NOW)
-    plc, scada, ups = db.scalars(select(Incident).order_by(Incident.id)).all()
+    passwords = load_demo(db, NOW)
+    plc, scada, ups, ebok = db.scalars(select(Incident).order_by(Incident.id)).all()
 
     assert [i.status for i in (plc, scada, ups)] == [
         IncidentStatus.OBSLUGA,
@@ -44,6 +46,17 @@ def test_dane_demonstracyjne(db):
     assert _status(db, scada, ReportType.EARLY_WARNING) is DeadlineStatus.PRZEKAZANY
     assert _status(db, scada, ReportType.NOTIFICATION) is DeadlineStatus.W_TOKU
     assert sum(u.is_verified for u in db.scalars(select(User))) == 2  # Kierownik i Pracownik
+    assert ebok.breach_risk is BreachRisk.RYZYKO  # tor RODO – zgłoszenie do UODO w toku
+    early = db.scalars(
+        select(Report).where(
+            Report.incident_id == scada.id, Report.report_type == ReportType.EARLY_WARNING
+        )
+    ).one()
+    assert early.content["reporter"]["name"] == "Piotr Pracownik"  # treść jak przy przekazaniu
+    # konta demo: losowe hasła jednorazowe (nic zaszytego w repo), zmiana przy 1. logowaniu
+    assert sorted(passwords) == ["admin", "kierownik", "pracownik"]
+    user = authenticate(db, "kierownik", passwords["kierownik"], now=NOW)
+    assert user.must_change_password
 
 
 def test_tylko_do_pustej_bazy(db):

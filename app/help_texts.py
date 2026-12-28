@@ -61,9 +61,10 @@ HELP = {
     ),
     "competent_csirt": (
         "Do kogo dziś idą zgłoszenia. Do komunikatu o zdolności CSIRT sektorowego – CSIRT MON, "
-        "NASK albo GOV (art. 44 noweli, Dz. U. 2026 poz. 252). Podmioty kluczowe i ważne co do "
-        "zasady – CSIRT NASK (art. 26 ust. 6 pkt 1 lit. j); wyjątki: wojsko – MON, "
-        "systemy z wykazu z art. 6r u.z.k. – GOV."
+        "NASK albo GOV (art. 44 noweli, Dz. U. 2026 poz. 252; nie dotyczy sektora, w którym zespół "
+        "sektorowy powołano przed 2025 r. – ust. 3). Podmioty kluczowe i ważne co do "
+        "zasady – CSIRT NASK (art. 26 ust. 6 pkt 1 lit. j); wyjątki (ust. 5 i 7) to m.in. "
+        "wojsko – MON, systemy z wykazu z art. 6r u.z.k. – GOV."
     ),
     "dpo": (
         "Inspektor ochrony danych albo inny punkt kontaktowy – jego dane trafiają do zgłoszenia "

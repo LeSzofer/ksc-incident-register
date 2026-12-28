@@ -27,9 +27,7 @@ def _hash(token: str) -> str:
 def start_session(db: Session, user: User, *, now: datetime) -> str:
     """Zakłada sesję po udanym logowaniu; zwraca identyfikator do ciasteczka (tylko teraz)."""
     now = to_utc(now, "Moment logowania")
-    for old in db.scalars(select(UserSession).where(UserSession.user_id == user.id)):
-        db.delete(old)
-    db.flush()  # najpierw usunięcie – jedna sesja na użytkownika (unikalny user_id)
+    end_user_sessions(db, user)  # jedna sesja na użytkownika (unikalny user_id)
     token = secrets.token_urlsafe(32)
     db.add(
         UserSession(
@@ -44,10 +42,19 @@ def start_session(db: Session, user: User, *, now: datetime) -> str:
     return token
 
 
+def end_user_sessions(db: Session, user: User) -> None:
+    """Kończy sesję użytkownika: nowe logowanie albo reset hasła przez Administratora."""
+    for old in db.scalars(select(UserSession).where(UserSession.user_id == user.id)):
+        db.delete(old)
+    db.flush()
+
+
 def active_session(db: Session, token: str, *, now: datetime) -> UserSession | None:
     """Sesja dla identyfikatora z ciasteczka albo None; ważna sesja dostaje nowy czas działania."""
     now = to_utc(now, "Moment żądania")
-    found = db.scalars(select(UserSession).where(UserSession.token_hash == _hash(token))).first()
+    # blokada wiersza – wylogowanie w innej karcie w tej samej chwili to brak sesji, nie awaria
+    query = select(UserSession).where(UserSession.token_hash == _hash(token)).with_for_update()
+    found = db.scalars(query).first()
     if found is None:
         return None
     if now - found.last_activity >= IDLE_TIME + CONFIRM_TIME or not found.user.is_active:

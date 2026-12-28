@@ -7,6 +7,7 @@
 
 import secrets
 import string
+import threading
 from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
@@ -21,6 +22,9 @@ MIN_PASSWORD_LENGTH = 15
 MAX_FAILED_LOGINS = 5
 LOCK_TIME = timedelta(minutes=30)
 
+MAX_PARALLEL_HASHES = 4  # jedno sprawdzenie argon2 zajmuje 64 MB pamięci
+
+_hash_slots = threading.BoundedSemaphore(MAX_PARALLEL_HASHES)
 _hasher = PasswordHasher()  # argon2id z zalecanymi parametrami biblioteki
 # skrót porównywany, gdy loginu nie ma – odpowiedź trwa tyle samo, więc czas nie zdradza kont
 _DUMMY_HASH = _hasher.hash("konto-nie-istnieje-" + secrets.token_hex(8))
@@ -50,9 +54,18 @@ def generate_one_time_password() -> str:
 
 
 def authenticate(session: Session, login: str, password: str, *, now: datetime) -> User:
-    """Sprawdza login i hasło; liczy nieudane próby i blokuje konto po 5."""
+    """Sprawdza login i hasło; liczy nieudane próby i blokuje konto po 5.
+
+    Wiersz konta jest zablokowany do końca transakcji – próby wysłane naraz liczą się po kolei,
+    więc nie da się nimi ominąć limitu.
+    """
     now = to_utc(now, "Moment logowania")
-    user = session.scalars(select(User).where(User.login == login.strip())).one_or_none()
+    user = session.scalars(
+        select(User)
+        .where(User.login == login.strip())
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
     if user is None or not user.is_active:
         _verify(_DUMMY_HASH, password)
         raise AuthError("Nieprawidłowy login lub hasło")
@@ -77,7 +90,8 @@ def authenticate(session: Session, login: str, password: str, *, now: datetime) 
 
 def _verify(password_hash: str, password: str) -> bool:
     try:
-        return _hasher.verify(password_hash, password)
+        with _hash_slots:
+            return _hasher.verify(password_hash, password)
     except VerificationError:
         return False
 

@@ -14,6 +14,7 @@ from app.api.deps import (
     check_csrf,
     current_session,
     current_user,
+    delete_cookie,
     get_now,
     render,
     same_token,
@@ -74,7 +75,7 @@ def login_submit(
     target = "/zmiana-hasla" if user.must_change_password else "/"
     response = RedirectResponse(target, status.HTTP_303_SEE_OTHER)
     set_cookie(response, SESSION_COOKIE, token)
-    response.delete_cookie(LOGIN_CSRF_COOKIE)
+    delete_cookie(response, LOGIN_CSRF_COOKIE)
     return response
 
 
@@ -83,7 +84,7 @@ def logout(request: Request, db: Db):
     end_session(db, request.cookies[SESSION_COOKIE])
     db.commit()
     response = RedirectResponse("/login", status.HTTP_303_SEE_OTHER)
-    response.delete_cookie(SESSION_COOKIE)
+    delete_cookie(response, SESSION_COOKIE)
     return response
 
 

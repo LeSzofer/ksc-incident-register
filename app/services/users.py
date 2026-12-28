@@ -107,10 +107,14 @@ def reset_pin(db: Session, user: User) -> None:
 def _keep_one(db: Session, leaving: User) -> None:
     if leaving.role not in _KEEP_ONE or not leaving.is_active:
         return
-    others = select(User).where(
-        User.role == leaving.role, User.is_active.is_(True), User.id != leaving.id
+    # blokada w stałej kolejności – dwie osoby nie dezaktywują się nawzajem w tej samej chwili
+    active = (
+        select(User.id)
+        .where(User.role == leaving.role, User.is_active.is_(True))
+        .order_by(User.id)
+        .with_for_update()
     )
-    if db.scalars(others).first() is None:
+    if not set(db.scalars(active)) - {leaving.id}:
         raise ValueError(f"Musi zostać co najmniej jeden aktywny {_KEEP_ONE[leaving.role]}")
 
 

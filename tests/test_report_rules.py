@@ -106,7 +106,7 @@ def test_uzupelnienie_wymaga_wczesniej_przekazanego_raportu():
         R.SUPPLEMENT, S.OBSLUGA, entity_type=EntityType.KLUCZOWY, is_serious=True, reports=[]
     ) == [
         "Uzupełnienie dotyczy przekazanego wcześniej wczesnego ostrzeżenia lub zgłoszenia "
-        "(art. 12 ust. 5 UKSC)"
+        "(art. 12 ust. 5 i 7 UKSC)"
     ]
     can_submit(
         R.SUPPLEMENT,

@@ -102,7 +102,7 @@ def save_manager_profile(
         raise ValueError("Nieznana kategoria wielkości")
     choice = None
     if sector_choice:
-        if not sector_choice.isdigit() or int(sector_choice) >= len(SECTOR_CHOICES):
+        if not sector_choice.isdecimal() or int(sector_choice) >= len(SECTOR_CHOICES):
             raise ValueError("Nieznany sektor")
         choice = SECTOR_CHOICES[int(sector_choice)]
 

@@ -19,7 +19,7 @@ Dokument roboczy: zakres, wymagania, model danych, architektura. Będzie podstaw
 
 **Poza zakresem:**
 - Aplikacja nie przekazuje raportów do systemu teleinformatycznego z art. 46 ust. 1 UKSC. Ustawa wymaga przekazania raportów tym systemem (art. 11 ust. 2), więc aplikacja przygotowuje raport, a użytkownik oznacza go jako przekazany i wpisuje numer referencyjny.
-- Aplikacja nie zawiera progów sektorowych z rozporządzenia wydanego na podstawie art. 11 ust. 4. Progi są konfigurowalne, a kryteria klasyfikacji odpowiadają art. 11 ust. 4 pkt 1–4.
+- Aplikacja nie zawiera progów sektorowych z rozporządzenia wydanego na podstawie art. 11 ust. 4. Wskazuje akt, w którym są progi dla sektora podmiotu; ocenę według kryteriów z art. 11 ust. 4 pkt 1–4 wpisuje zespół.
 
 ## 2. Podstawa prawna i normatywna
 

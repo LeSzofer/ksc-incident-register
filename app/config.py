@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # więc lokalnie też działa. false – tylko gdy aplikacja jest dostępna po zwykłym HTTP z sieci
     session_cookie_secure: bool = True
 
+    # adresy, pod którymi wolno otwierać aplikację (nagłówek Host), po przecinku – obca domena
+    # skierowana na 127.0.0.1 (DNS rebinding) dostaje odmowę
+    allowed_hosts: str = "localhost,127.0.0.1"
+
     @property
     def database_url(self) -> URL:
         """URL połączenia budowany przez SQLAlchemy – znaki specjalne w haśle są escapowane."""
@@ -41,6 +45,10 @@ class Settings(BaseSettings):
             port=self.postgres_port,
             database=self.postgres_db,
         )
+
+    @property
+    def allowed_host_list(self) -> list[str]:
+        return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
 
     @property
     def tz(self) -> ZoneInfo:
